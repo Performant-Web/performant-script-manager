@@ -179,6 +179,7 @@ All free. Basic job done completely (STANDARDS §2).
 | 12 | `Cli\Command` | `wp script-manager` | Store, Log, State |
 | 13 | `Rest\Routes` | Save, publish, delete, undo, safe mode, inspect-by-URL | Store, Log |
 | 14 | `Admin\Diagnostics` | The Copy diagnostics text: versions, safe mode, settings, rule counts and one line per rule, the index size, active plugins; no names or email addresses; sent nowhere | Store, Log, Settings, Index, State |
+| 15 | `Log\Privacy` | The personal-data exporter and eraser (user ID set to 0) for the log and the rules, and the privacy-policy suggestion (§13); hooked only to WordPress's privacy tools and `admin_init` | Store, Log |
 
 **How a request is handled.**
 1. On `plugins_loaded`: if the constant is true, stop. Otherwise read the autoload option `perfsm_index`.
@@ -217,6 +218,7 @@ Rules cap: 150 per site, chosen so the index stays under 2 KB (STANDARDS §4.3);
 | `src/Rules/State.php` | F4, F6 | administrator, visitor |
 | `src/Inspect/*` | F1, F3, F7 | administrator, editor (no access) |
 | `src/Log/Changes.php` | F5 | administrator |
+| `src/Log/Privacy.php` | §13 | administrator |
 | `src/Admin/Screen.php` | F6, F8 | administrator, editor (no access) |
 | `src/Rest/Routes.php`, `InspectUrl.php` | F2, F4, F5, F6 | administrator, editor (denied) |
 | `src/Cli/Command.php` | F9 | WP-CLI |
