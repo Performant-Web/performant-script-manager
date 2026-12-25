@@ -39,6 +39,9 @@ final class Plugin {
 		Inspect\Collector::boot();
 		Inspect\Panel::boot();
 		Admin\Screen::boot();
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Cli\Command::register();
+		}
 		add_action( 'rest_api_init', array( Rest\Routes::class, 'register' ) );
 
 		/**
