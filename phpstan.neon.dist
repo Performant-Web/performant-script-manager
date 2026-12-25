@@ -8,5 +8,7 @@ parameters:
 		- performant-script-manager.php
 		- uninstall.php
 		- src
+	scanFiles:
+		- tests/phpstan-wp-cli.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
