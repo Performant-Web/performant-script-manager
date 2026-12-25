@@ -19,3 +19,4 @@ Performant Script Manager is in development and not yet released.
 * In development.
 * REST routes for the panel and the screen: save rules (in test mode), publish one or all, delete, undo, the safe-mode switch and a page's inspect link by URL. Administrators only; every change is logged.
 * Tools → Script Manager: safe mode, the rules table with Publish, Delete and Undo, the change log, and two settings.
+* Copy diagnostics at the bottom of Tools → Script Manager: a read-only text of the plugin, site, safe mode, rules and active plugins for a support request. It holds no names or email addresses and is copied to the clipboard only; nothing is sent.
