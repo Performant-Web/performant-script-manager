@@ -39,6 +39,7 @@ final class Plugin {
 		Inspect\Collector::boot();
 		Inspect\Panel::boot();
 		Admin\Screen::boot();
+		Log\Privacy::boot();
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			Cli\Command::register();
 		}

@@ -20,14 +20,7 @@ final class Wording {
 	 * @param array<string, mixed> $line Log line.
 	 */
 	public static function what( array $line ): string {
-		$words = array(
-			'save'    => __( 'Saved in test', 'performant-script-manager' ),
-			'publish' => __( 'Published', 'performant-script-manager' ),
-			'delete'  => __( 'Deleted', 'performant-script-manager' ),
-			'undo'    => __( 'Undid a change to', 'performant-script-manager' ),
-			'safe'    => __( 'Safe mode', 'performant-script-manager' ),
-		);
-		$text  = $words[ $line['action'] ] ?? (string) $line['action'];
+		$text = self::action( (string) $line['action'] );
 
 		$rule = $line['after'] ?? $line['before'];
 		if ( is_array( $rule ) ) {
@@ -40,6 +33,23 @@ final class Wording {
 		}
 
 		return $text;
+	}
+
+	/**
+	 * A log line's action in words.
+	 *
+	 * @param string $action save, publish, delete, undo or safe.
+	 */
+	public static function action( string $action ): string {
+		$words = array(
+			'save'    => __( 'Saved in test', 'performant-script-manager' ),
+			'publish' => __( 'Published', 'performant-script-manager' ),
+			'delete'  => __( 'Deleted', 'performant-script-manager' ),
+			'undo'    => __( 'Undid a change to', 'performant-script-manager' ),
+			'safe'    => __( 'Safe mode', 'performant-script-manager' ),
+		);
+
+		return $words[ $action ] ?? $action;
 	}
 
 	/**
