@@ -181,7 +181,7 @@ All free. Basic job done completely (STANDARDS §2).
 
 **How a request is handled.**
 1. On `plugins_loaded`: if the constant is true, stop. Otherwise read the autoload option `perfsm_index`.
-2. The index holds, for each rule, one short key: for an exact page the crc32 of the normalised path in hex; for a post type `t:` and its name; for a pattern or "everywhere except" rule the marker `*`. It also holds the flags `safe`, `test`, `live`.
+2. The index holds, for each rule, one short key: for an exact page the crc32 of the normalised path in hex; for a post type `t` and the crc32 of its name in hex (a hash, because 150 names of 20 characters would not fit under 2 KB); for a pattern or "everywhere except" rule the marker `*`. It also holds the flags `safe`, `test`, `live`.
 3. If the index is empty or safe, stop: no more work.
 4. For a visitor with no `live` rule, stop. For a request whose path key or post type matches, or when `*` is present, read the rules option once, match, and dequeue at `wp_enqueue_scripts` priority `PHP_INT_MAX` and again at `wp_print_footer_scripts` priority 1 for assets enqueued late.
 5. A test rule applies only if `current_user_can( 'manage_options' )`, checked only when a test key matched.

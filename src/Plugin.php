@@ -28,6 +28,13 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		add_action(
+			'perfsm_rules_changed',
+			static function (): void {
+				Rules\Index::rebuild( Rules\Store::all() );
+			}
+		);
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
