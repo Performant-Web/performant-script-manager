@@ -115,3 +115,15 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfsm-security-probe.php'
 	);
 }
+
+/**
+ * Test-only plugin with known assets (tests/e2e/fixtures/panel-assets.*, #30): `on` copies it into its
+ * own plugin folder and activates it, `off` deactivates and removes it.
+ */
+export function panelFixture( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/plugins/perfsm-panel-fixture && cp wp-content/plugins/performant-script-manager/tests/e2e/fixtures/panel-assets.* wp-content/plugins/perfsm-panel-fixture/ && mv wp-content/plugins/perfsm-panel-fixture/panel-assets.php wp-content/plugins/perfsm-panel-fixture/perfsm-panel-fixture.php && wp plugin activate perfsm-panel-fixture'
+			: 'wp plugin deactivate perfsm-panel-fixture; rm -rf wp-content/plugins/perfsm-panel-fixture'
+	);
+}
