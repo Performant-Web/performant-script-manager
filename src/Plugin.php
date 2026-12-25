@@ -38,6 +38,7 @@ final class Plugin {
 		Rules\Applier::boot();
 		Inspect\Collector::boot();
 		Inspect\Panel::boot();
+		add_action( 'rest_api_init', array( Rest\Routes::class, 'register' ) );
 
 		/**
 		 * Fires once the plugin has booted.

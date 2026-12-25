@@ -64,11 +64,7 @@ final class Store {
 	public static function add( Rule $rule ) {
 		$stored = self::read();
 		if ( count( $stored['rules'] ) >= self::CAP ) {
-			return new WP_Error(
-				'perfsm_cap',
-				__( 'This site already has 150 rules, the most it can keep. Delete one before adding another.', 'performant-script-manager' ),
-				array( 'status' => 409 )
-			);
+			return self::cap_error();
 		}
 
 		$id                     = $stored['next_id'];
@@ -97,6 +93,17 @@ final class Store {
 	}
 
 	/**
+	 * The perfsm_cap error, for the store and for callers that check before adding several rules.
+	 */
+	public static function cap_error(): WP_Error {
+		return new WP_Error(
+			'perfsm_cap',
+			__( 'This site already has 150 rules, the most it can keep. Delete one before adding another.', 'performant-script-manager' ),
+			array( 'status' => 409 )
+		);
+	}
+
+	/**
 	 * Put a rule back under its own id, for Undo of a delete. Keeps next_id ahead of it; the cap still applies.
 	 *
 	 * @param Rule $rule The rule, with the id it had.
@@ -108,11 +115,7 @@ final class Store {
 			return new WP_Error( 'perfsm_exists', __( 'That rule already exists.', 'performant-script-manager' ), array( 'status' => 409 ) );
 		}
 		if ( count( $stored['rules'] ) >= self::CAP ) {
-			return new WP_Error(
-				'perfsm_cap',
-				__( 'This site already has 150 rules, the most it can keep. Delete one before adding another.', 'performant-script-manager' ),
-				array( 'status' => 409 )
-			);
+			return self::cap_error();
 		}
 
 		$stored['rules'][ $rule->id ] = $rule->to_array();
