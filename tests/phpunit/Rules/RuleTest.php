@@ -129,4 +129,13 @@ class RuleTest extends WP_UnitTestCase {
 		);
 		$this->assertCount( 20, Rule::from_array( $this->data( array( 'scope' => $scope ) ) )->scope['paths'] );
 	}
+
+	public function test_owner_without_a_type_is_rejected_without_a_warning() {
+		$this->expectException( InvalidArgumentException::class );
+		$scope = array(
+			'type' => 'page',
+			'path' => '/a',
+		);
+		new Rule( 1, 'a-script', 'script', $scope, 'test', array( 'slug' => 'x' ), 1, 1 );
+	}
 }

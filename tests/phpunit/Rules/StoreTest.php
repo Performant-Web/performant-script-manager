@@ -70,7 +70,7 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_cap_refuses_the_151st_rule() {
-		for ( $i = 0; $i < Store::CAP; $i++ ) {
+		for ( $i = 0; $i < 150; $i++ ) {
 			Store::add( $this->rule() );
 		}
 		$result = Store::add( $this->rule() );
@@ -78,7 +78,7 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'perfsm_cap', $result->get_error_code() );
 		$this->assertSame( 409, $result->get_error_data()['status'] );
-		$this->assertSame( Store::CAP, Store::count() );
+		$this->assertSame( 150, Store::count() );
 	}
 
 	public function test_the_option_is_not_autoloaded() {

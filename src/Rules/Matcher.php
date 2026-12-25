@@ -10,7 +10,7 @@ namespace Performant\ScriptManager\Rules;
 /**
  * Pure functions: no WordPress state, so the same rules apply to saved paths and to requests.
  *
- * Scope shapes (proposed here; Rules\Store must save the same keys):
+ * Scope shapes (the shapes Rules\Rule stores):
  * - page:      array{ type: 'page', path: string }
  * - pattern:   array{ type: 'pattern', pattern: string } where '*' is any run of characters
  * - post_type: array{ type: 'post_type', post_type: string }
@@ -55,7 +55,7 @@ final class Matcher {
 		// so a second pass would cut a path that legitimately contains them.
 		return match ( $scope['type'] ?? '' ) {
 			'page'      => self::normalise( (string) ( $scope['path'] ?? '' ) ) === $path,
-			'pattern'   => self::matches_pattern( self::normalise( (string) ( $scope['pattern'] ?? $scope['path'] ?? '' ) ), $path ),
+			'pattern'   => self::matches_pattern( self::normalise( (string) ( $scope['pattern'] ?? '' ) ), $path ),
 			'post_type' => null !== $post_type && ( $scope['post_type'] ?? null ) === $post_type,
 			'except'    => ! self::is_listed( $path, (array) ( $scope['paths'] ?? array() ) ),
 			default     => false,

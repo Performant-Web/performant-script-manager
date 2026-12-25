@@ -8,6 +8,8 @@
 namespace Performant\ScriptManager\Tests\Rules;
 
 use Performant\ScriptManager\Rules\Matcher;
+use Performant\ScriptManager\Rules\Rule;
+use Performant\ScriptManager\Rules\Store;
 use WP_UnitTestCase;
 
 /**
@@ -109,8 +111,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'pattern matches nested paths',
 				array(
-					'type' => 'pattern',
-					'path' => '/blog/*',
+					'type'    => 'pattern',
+					'pattern' => '/blog/*',
 				),
 				'/blog/a/b',
 				null,
@@ -119,8 +121,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'pattern matches its base path',
 				array(
-					'type' => 'pattern',
-					'path' => '/blog/*',
+					'type'    => 'pattern',
+					'pattern' => '/blog/*',
 				),
 				'/blog',
 				null,
@@ -129,8 +131,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'pattern does not match a longer word',
 				array(
-					'type' => 'pattern',
-					'path' => '/blog/*',
+					'type'    => 'pattern',
+					'pattern' => '/blog/*',
 				),
 				'/blogs',
 				null,
@@ -139,8 +141,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'pattern is anchored at the start',
 				array(
-					'type' => 'pattern',
-					'path' => '/blog/*',
+					'type'    => 'pattern',
+					'pattern' => '/blog/*',
 				),
 				'/x/blog/a',
 				null,
@@ -149,8 +151,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'star alone matches the homepage',
 				array(
-					'type' => 'pattern',
-					'path' => '*',
+					'type'    => 'pattern',
+					'pattern' => '*',
 				),
 				'/',
 				null,
@@ -159,8 +161,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'star alone matches any path',
 				array(
-					'type' => 'pattern',
-					'path' => '*',
+					'type'    => 'pattern',
+					'pattern' => '*',
 				),
 				'/x/y',
 				null,
@@ -169,8 +171,8 @@ class MatcherTest extends WP_UnitTestCase {
 			array(
 				'pattern has no regex meaning',
 				array(
-					'type' => 'pattern',
-					'path' => '/a.b/*',
+					'type'    => 'pattern',
+					'pattern' => '/a.b/*',
 				),
 				'/axb/c',
 				null,
@@ -295,9 +297,106 @@ class MatcherTest extends WP_UnitTestCase {
 	 */
 	public function test_pattern_with_unicode_matches() {
 		$scope = array(
-			'type' => 'pattern',
-			'path' => '/café/*',
+			'type'    => 'pattern',
+			'pattern' => '/café/*',
 		);
 		$this->assertTrue( Matcher::matches( $scope, Matcher::normalise( '/caf%C3%A9/x' ), null ) );
+	}
+
+	/**
+	 * A pattern scope that carries only 'path' is not a pattern scope and matches nothing.
+	 */
+	public function test_pattern_scope_with_only_path_does_not_match() {
+		$scope = array(
+			'type' => 'pattern',
+			'path' => '/blog/*',
+		);
+		$this->assertFalse( Matcher::matches( $scope, '/blog/a', null ) );
+	}
+
+	/**
+	 * Rows of label, scope, matching request path, non-matching request path.
+	 *
+	 * @return array<string, array{array<string, mixed>, string, string}>
+	 */
+	public function stored_scope_provider() {
+		return array(
+			'pattern' => array(
+				array(
+					'type'    => 'pattern',
+					'pattern' => '/shop/*',
+				),
+				'/shop/a/',
+				'/shops',
+			),
+			'page'    => array(
+				array(
+					'type' => 'page',
+					'path' => '/shop/a',
+				),
+				'/shop/a/',
+				'/shops',
+			),
+			'except'  => array(
+				array(
+					'type'  => 'except',
+					'paths' => array( '/shops' ),
+				),
+				'/shop/a/',
+				'/shops',
+			),
+		);
+	}
+
+	/**
+	 * A rule saved by Store and read back is in the shape Matcher reads.
+	 *
+	 * @dataProvider stored_scope_provider
+	 *
+	 * @param array<string, mixed> $scope Rule scope.
+	 * @param string               $hit   Request URI the scope covers.
+	 * @param string               $miss  Request URI the scope does not cover.
+	 */
+	public function test_scope_saved_by_store_is_read_by_matcher( array $scope, string $hit, string $miss ) {
+		$id   = Store::add( $this->stored_rule( $scope ) );
+		$rule = Store::get( $id );
+
+		$this->assertTrue( Matcher::matches( $rule->scope, Matcher::normalise( $hit ), null ) );
+		$this->assertFalse( Matcher::matches( $rule->scope, Matcher::normalise( $miss ), null ) );
+	}
+
+	/**
+	 * A post-type rule saved by Store matches its type only.
+	 */
+	public function test_post_type_scope_saved_by_store_is_read_by_matcher() {
+		$scope = array(
+			'type'      => 'post_type',
+			'post_type' => 'product',
+		);
+		$rule  = Store::get( Store::add( $this->stored_rule( $scope ) ) );
+
+		$this->assertTrue( Matcher::matches( $rule->scope, '/x', 'product' ) );
+		$this->assertFalse( Matcher::matches( $rule->scope, '/x', 'post' ) );
+	}
+
+	/**
+	 * A valid rule with the given scope.
+	 *
+	 * @param array<string, mixed> $scope Rule scope.
+	 */
+	private function stored_rule( array $scope ): Rule {
+		return Rule::from_array(
+			array(
+				'handle' => 'a-script',
+				'kind'   => 'script',
+				'scope'  => $scope,
+				'state'  => 'test',
+				'owner'  => array(
+					'type' => 'unknown',
+					'slug' => '',
+					'name' => '',
+				),
+			)
+		);
 	}
 }

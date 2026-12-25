@@ -210,6 +210,6 @@ final class Rule {
 	 * @param array<string, string> $owner A cleaned owner.
 	 */
 	private static function valid_owner( array $owner ): bool {
-		return in_array( $owner['type'], self::OWNERS, true );
+		return in_array( $owner['type'] ?? '', self::OWNERS, true );
 	}
 }
