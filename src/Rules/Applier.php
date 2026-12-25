@@ -1,0 +1,230 @@
+<?php
+/**
+ * Dequeues the matched handles on a front-end request and records each rule's outcome (SPEC F2-F4, F7, §6.8, §9 component 4).
+ *
+ * @package Performant\ScriptManager
+ */
+
+namespace Performant\ScriptManager\Rules;
+
+use WP_Dependencies;
+
+/**
+ * Runs only when the index says this request has a rule to read; otherwise no hook is added at all.
+ */
+final class Applier {
+
+	public const NONCE_ACTION = 'perfsm_norules';
+
+	/**
+	 * Outcomes of this request, keyed by rule id.
+	 *
+	 * @var array<int, array{status: string, detail: string[]}>
+	 */
+	private static array $outcomes = array();
+
+	/**
+	 * The rules this request matched; null until they are read (once per request).
+	 *
+	 * @var Rule[]|null
+	 */
+	private static ?array $matched = null;
+
+	/**
+	 * Add the hooks when there is something to do. Safe mode or an empty index adds nothing.
+	 */
+	public static function boot(): void {
+		if ( State::is_safe() || '' === Index::read()['keys'] ) {
+			return;
+		}
+		add_action( 'wp_enqueue_scripts', array( self::class, 'apply' ), PHP_INT_MAX );
+		add_action( 'wp_print_footer_scripts', array( self::class, 'apply' ), 1 );
+	}
+
+	/**
+	 * Forget this request's state and remove the hooks; for tests and long-running processes.
+	 */
+	public static function reset(): void {
+		self::$outcomes = array();
+		self::$matched  = null;
+		remove_action( 'wp_enqueue_scripts', array( self::class, 'apply' ), PHP_INT_MAX );
+		remove_action( 'wp_print_footer_scripts', array( self::class, 'apply' ), 1 );
+	}
+
+	/**
+	 * What happened to each matched rule on this request.
+	 *
+	 * @return array<int, array{status: string, detail: string[]}> Keyed by rule id.
+	 */
+	public static function outcomes(): array {
+		return self::$outcomes;
+	}
+
+	/**
+	 * Dequeue the matched handles. Runs at wp_enqueue_scripts and again before the footer scripts print.
+	 */
+	public static function apply(): void {
+		if ( ! self::is_front_request() || self::is_view_without_rules() ) {
+			return;
+		}
+
+		$rules = self::matched_rules();
+		if ( array() === $rules ) {
+			return;
+		}
+
+		$final = doing_action( 'wp_print_footer_scripts' );
+		$never = array_map( 'strval', (array) apply_filters( 'perfsm_never_dequeue', array( 'admin-bar', 'perfsm-panel' ) ) );
+		$todo  = array();
+		foreach ( $rules as $rule ) {
+			$deps = self::registry( $rule );
+			if ( ! in_array( $rule->handle, $never, true ) && $deps->query( $rule->handle, 'enqueued' ) ) {
+				$todo[ $rule->id ] = $rule->handle;
+				$deps->dequeue( $rule->handle );
+			}
+		}
+
+		foreach ( $rules as $rule ) {
+			$outcome = self::outcome( $rule, in_array( $rule->handle, $never, true ), isset( $todo[ $rule->id ] ) );
+			if ( self::keeps_earlier( $rule->id, $outcome['status'] ) ) {
+				continue;
+			}
+			self::$outcomes[ $rule->id ] = $outcome;
+		}
+
+		if ( $final ) {
+			foreach ( $rules as $rule ) {
+				do_action( 'perfsm_rule_applied', $rule, self::$outcomes[ $rule->id ] );
+			}
+		}
+	}
+
+	/**
+	 * Work out one rule's outcome after the dequeuing.
+	 *
+	 * @param Rule $rule      The rule.
+	 * @param bool $is_protected Whether the handle is on the never-dequeue list.
+	 * @param bool $removed   Whether this pass took it off the queue.
+	 * @return array{status: string, detail: string[]}
+	 */
+	private static function outcome( Rule $rule, bool $is_protected, bool $removed ): array {
+		$deps = self::registry( $rule );
+		if ( $is_protected ) {
+			return self::result( 'protected' );
+		}
+		if ( ! isset( $deps->registered[ $rule->handle ] ) ) {
+			return self::result( 'unknown_handle' );
+		}
+		if ( ! $removed ) {
+			return self::result( 'not_loaded' );
+		}
+
+		$needed = Dependencies::needed_by( $deps, $rule->handle, $deps->queue );
+
+		return array() === $needed ? self::result( 'applied' ) : self::result( 'needed_by', $needed );
+	}
+
+	/**
+	 * Whether the footer pass should keep an earlier outcome: a handle gone from the queue is not "not loaded".
+	 *
+	 * @param int    $id     Rule id.
+	 * @param string $status The new status.
+	 */
+	private static function keeps_earlier( int $id, string $status ): bool {
+		return 'not_loaded' === $status && in_array( self::$outcomes[ $id ]['status'] ?? '', array( 'applied', 'needed_by' ), true );
+	}
+
+	/**
+	 * Build an outcome.
+	 *
+	 * @param string   $status Status name.
+	 * @param string[] $detail Handles that need this one.
+	 * @return array{status: string, detail: string[]}
+	 */
+	private static function result( string $status, array $detail = array() ): array {
+		return array(
+			'status' => $status,
+			'detail' => $detail,
+		);
+	}
+
+	/**
+	 * The registry a rule's kind lives in.
+	 *
+	 * @param Rule $rule The rule.
+	 */
+	private static function registry( Rule $rule ): WP_Dependencies {
+		return 'style' === $rule->kind ? wp_styles() : wp_scripts();
+	}
+
+	/**
+	 * The rules that match this request and apply to this user. Reads perfsm_rules once, and only when the index asks.
+	 *
+	 * @return Rule[]
+	 */
+	private static function matched_rules(): array {
+		if ( null !== self::$matched ) {
+			return self::$matched;
+		}
+
+		self::$matched = array();
+		$path          = Matcher::normalise( self::request_uri(), (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$post_type     = self::post_type();
+		if ( ! Index::needs_rules( Index::key_for_path( $path ), $post_type, current_user_can( 'manage_options' ) ) ) {
+			return self::$matched;
+		}
+
+		foreach ( Store::all( false ) as $rule ) {
+			if ( Matcher::matches( $rule->scope, $path, $post_type ) && State::applies( $rule ) ) {
+				self::$matched[] = $rule;
+			}
+		}
+
+		return self::$matched;
+	}
+
+	/**
+	 * The post type of a single view or post type archive, else null.
+	 */
+	private static function post_type(): ?string {
+		$object = get_queried_object();
+		if ( is_singular() && $object instanceof \WP_Post ) {
+			return $object->post_type;
+		}
+		if ( is_post_type_archive() && $object instanceof \WP_Post_Type ) {
+			return $object->name;
+		}
+
+		return null;
+	}
+
+	/**
+	 * The raw request URI.
+	 */
+	private static function request_uri(): string {
+		return isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only normalised and compared.
+	}
+
+	/**
+	 * Whether this is a page a visitor loads. The hooks don't fire elsewhere; this is the belt to that braces.
+	 */
+	private static function is_front_request(): bool {
+		$login = 'wp-login.php' === ( $GLOBALS['pagenow'] ?? '' );
+
+		return ! ( is_admin() || wp_doing_ajax() || wp_doing_cron() || $login || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) );
+	}
+
+	/**
+	 * F7: an administrator with a valid nonce asked to see this page without rules.
+	 */
+	private static function is_view_without_rules(): bool {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The nonce is verified on the next line.
+		if ( ! isset( $_GET['perfsm_norules'], $_GET['_wpnonce'] ) || '1' !== $_GET['perfsm_norules'] ) {
+			return false;
+		}
+		$nonce = sanitize_text_field( wp_unslash( (string) $_GET['_wpnonce'] ) );
+		// phpcs:enable
+
+		return current_user_can( 'manage_options' ) && false !== wp_verify_nonce( $nonce, self::NONCE_ACTION );
+	}
+}
