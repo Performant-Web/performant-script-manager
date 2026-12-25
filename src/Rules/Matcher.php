@@ -51,8 +51,8 @@ final class Matcher {
 	 * @return bool True when the scope covers the path.
 	 */
 	public static function matches( array $scope, string $path, ?string $post_type ): bool {
-		$path = self::normalise( $path );
-
+		// Not normalised again: normalise() is not idempotent (it decodes, then drops '?' and '#'),
+		// so a second pass would cut a path that legitimately contains them.
 		return match ( $scope['type'] ?? '' ) {
 			'page'      => self::normalise( (string) ( $scope['path'] ?? '' ) ) === $path,
 			'pattern'   => self::matches_pattern( self::normalise( (string) ( $scope['pattern'] ?? $scope['path'] ?? '' ) ), $path ),

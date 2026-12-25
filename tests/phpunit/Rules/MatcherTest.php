@@ -245,6 +245,41 @@ class MatcherTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A request whose decoded path contains '?' or '#' must not be cut a second time.
+	 *
+	 * Each request is built with normalise(), as the caller does, so the row tests matches() alone.
+	 */
+	public function test_encoded_query_marker_does_not_match_shorter_page() {
+		$scope = array(
+			'type' => 'page',
+			'path' => '/a',
+		);
+		$this->assertFalse( Matcher::matches( $scope, Matcher::normalise( '/a%3Fb' ), null ) );
+	}
+
+	/**
+	 * A double-encoded space decodes once to '%20' and must not decode again to a space.
+	 */
+	public function test_double_encoded_space_does_not_match_page_with_space() {
+		$scope = array(
+			'type' => 'page',
+			'path' => '/a b',
+		);
+		$this->assertFalse( Matcher::matches( $scope, Matcher::normalise( '/a%2520b' ), null ) );
+	}
+
+	/**
+	 * A non-root home path is removed from the request, then the page rule matches.
+	 */
+	public function test_page_rule_matches_under_non_root_home_path() {
+		$scope = array(
+			'type' => 'page',
+			'path' => '/about',
+		);
+		$this->assertTrue( Matcher::matches( $scope, Matcher::normalise( '/blog/about/', '/blog' ), null ) );
+	}
+
+	/**
 	 * A page saved with accented letters matches the encoded form of the same request.
 	 */
 	public function test_unicode_page_rule_matches_encoded_request() {
