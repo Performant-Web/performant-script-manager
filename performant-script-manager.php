@@ -35,4 +35,7 @@ if ( ! Performant\ScriptManager\Requirements::are_met( PHP_VERSION, get_bloginfo
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\ScriptManager\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( PERFSM_FILE, array( Performant\ScriptManager\Lifecycle::class, 'activate' ) );
+register_deactivation_hook( PERFSM_FILE, array( Performant\ScriptManager\Lifecycle::class, 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\ScriptManager\Plugin::class, 'boot' ) );
