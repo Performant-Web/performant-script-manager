@@ -1,0 +1,166 @@
+<?php
+/**
+ * The change log and Undo (SPEC F5, §9 component 10).
+ *
+ * @package Performant\ScriptManager
+ */
+
+namespace Performant\ScriptManager\Log;
+
+use Performant\ScriptManager\Rules\Rule;
+use Performant\ScriptManager\Rules\Store;
+use WP_Error;
+
+/**
+ * One option, perfsm_log = { next_id, lines: { id: line } }, never autoloaded, capped at 200 lines.
+ * Callers (REST, CLI) record after each change; Store and State stay storage-only.
+ */
+final class Changes {
+
+	public const OPTION = 'perfsm_log';
+	public const CAP    = 200;
+
+	/**
+	 * Add a line and drop the oldest beyond the cap.
+	 *
+	 * @param string    $action save, publish, delete, undo or safe.
+	 * @param Rule|null $before The rule before the change, null when it did not exist.
+	 * @param Rule|null $after  The rule after the change, null when it no longer exists.
+	 * @param string    $note   A confirmed warning, for example "needed by fx-a".
+	 * @return int The new line's id.
+	 */
+	public static function record( string $action, ?Rule $before, ?Rule $after, string $note = '' ): int {
+		$stored = self::read();
+		$id     = $stored['next_id'];
+
+		$stored['next_id']      = $id + 1;
+		$stored['lines'][ $id ] = array(
+			'id'      => $id,
+			'time'    => time(),
+			'user_id' => get_current_user_id(),
+			'action'  => $action,
+			'rule_id' => $after->id ?? $before->id ?? 0,
+			'before'  => $before?->to_array(),
+			'after'   => $after?->to_array(),
+			'note'    => $note,
+		);
+
+		ksort( $stored['lines'] );
+		$stored['lines'] = array_slice( $stored['lines'], -self::CAP, null, true );
+		self::write( $stored );
+
+		return $id;
+	}
+
+	/**
+	 * The newest lines first.
+	 *
+	 * @param int $limit How many at most.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function lines( int $limit = self::CAP ): array {
+		$lines = array_values( self::read()['lines'] );
+		usort( $lines, static fn( array $a, array $b ): int => $b['id'] <=> $a['id'] );
+
+		return array_slice( $lines, 0, max( 0, $limit ) );
+	}
+
+	/**
+	 * Restore the state before a line's change, and log the undo.
+	 *
+	 * @param int $line_id The line to undo.
+	 * @return true|WP_Error perfsm_undo_stale when the rule changed after that line.
+	 */
+	public static function undo( int $line_id ) {
+		$lines = self::read()['lines'];
+		$line  = $lines[ $line_id ] ?? null;
+		if ( ! $line ) {
+			return new WP_Error( 'perfsm_undo_missing', __( 'That log line no longer exists.', 'performant-script-manager' ), array( 'status' => 404 ) );
+		}
+		if ( 'safe' === $line['action'] ) {
+			return new WP_Error( 'perfsm_undo_safe', __( 'Safe mode is undone with its own switch.', 'performant-script-manager' ), array( 'status' => 400 ) );
+		}
+
+		$rule_id = (int) $line['rule_id'];
+		foreach ( $lines as $later ) {
+			if ( $later['id'] > $line_id && (int) $later['rule_id'] === $rule_id ) {
+				return new WP_Error(
+					'perfsm_undo_stale',
+					/* translators: %d: log line number */
+					sprintf( __( 'This rule changed again in log line %d. Undo that change first.', 'performant-script-manager' ), $later['id'] ),
+					array(
+						'status'   => 409,
+						'later_id' => $later['id'],
+					)
+				);
+			}
+		}
+
+		$before  = is_array( $line['before'] ) ? Rule::from_array( $line['before'] ) : null;
+		$current = Store::get( $rule_id );
+		$result  = self::apply( $rule_id, $before, $current );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		self::record( 'undo', $current, $before );
+
+		return true;
+	}
+
+	/**
+	 * Make the store hold $target for the rule.
+	 *
+	 * @param int       $rule_id Rule id.
+	 * @param Rule|null $target  The wanted state, null for gone.
+	 * @param Rule|null $current What is saved now.
+	 * @return true|WP_Error
+	 */
+	private static function apply( int $rule_id, ?Rule $target, ?Rule $current ) {
+		if ( null === $target ) {
+			if ( $current ) {
+				Store::delete( $rule_id );
+			}
+			return true;
+		}
+		if ( $current ) {
+			Store::update( $target );
+			return true;
+		}
+
+		return Store::restore( $target );
+	}
+
+	/**
+	 * Read from the database, not the object cache, so a write never builds on a stale copy.
+	 *
+	 * @return array{next_id: int, lines: array<int, array<string, mixed>>}
+	 */
+	private static function read(): array {
+		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$stored = get_option( self::OPTION, array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		$lines  = is_array( $stored['lines'] ?? null ) ? $stored['lines'] : array();
+		$max    = $lines ? max( array_map( 'intval', array_keys( $lines ) ) ) : 0;
+
+		// next_id never drops below the highest stored id, so an id is not reused.
+		return array(
+			'next_id' => max( (int) ( $stored['next_id'] ?? 1 ), $max + 1, 1 ),
+			'lines'   => $lines,
+		);
+	}
+
+	/**
+	 * Save the option, autoload off (update_option() ignores the flag for a new option).
+	 *
+	 * @param array{next_id: int, lines: array<int, array<string, mixed>>} $stored What to keep.
+	 */
+	private static function write( array $stored ): void {
+		if ( false === get_option( self::OPTION, false ) ) {
+			add_option( self::OPTION, $stored, '', false );
+		} else {
+			update_option( self::OPTION, $stored, false );
+		}
+	}
+}
