@@ -90,6 +90,27 @@ class PanelTest extends ApplierCase {
 		$this->assertStringNotContainsString( 'fxInline', $m[1] );
 	}
 
+	public function test_the_data_holds_the_path_the_post_type_and_the_public_post_types() {
+		$post = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$user = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $user );
+		$nonce                  = wp_create_nonce( 'perfsm_inspect' );
+		$_GET['perfsm_inspect'] = $nonce;
+		Collector::reset();
+		Panel::reset();
+		Collector::boot();
+		Panel::boot();
+		$url  = '/?p=' . $post . '&perfsm_inspect=' . rawurlencode( $nonce );
+		$html = $this->load( $url, $user )['html'];
+		preg_match( '#id="perfsm-panel-data">(.*?)</script>#s', $html, $m );
+		$data = json_decode( $m[1], true );
+		$this->assertSame( Collector::context()['path'], $data['path'] );
+		$this->assertSame( 'post', $data['postType'] );
+		$names = wp_list_pluck( $data['postTypes'], 'name' );
+		$this->assertContains( 'post', $names );
+		$this->assertContains( 'page', $names );
+	}
+
 	public function test_nothing_for_a_visitor_an_editor_or_a_wrong_nonce() {
 		foreach ( array( array( '', null ), array( 'editor', null ), array( 'administrator', 'wrong' ) ) as $case ) {
 			$html = $this->inspect( $case[0], $case[1] );

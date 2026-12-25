@@ -5,3 +5,8 @@
 #perfsm-panel li { padding: 4px 0; border-bottom: 1px solid #dcdcde; }
 #perfsm-panel .perfsm-close { float: right; }
 #perfsm-panel .perfsm-meta { color: #50575e; }
+#perfsm-panel input[type=checkbox] { margin-right: 6px; }
+#perfsm-panel .perfsm-publish { margin-left: 8px; }
+#perfsm-panel .perfsm-warning { margin: 8px 0; padding: 8px 12px; border: 1px solid #b32d2e; background: #fcf0f1; }
+#perfsm-panel .perfsm-where fieldset { border: 0; margin: 8px 0; padding: 0; }
+#perfsm-panel .perfsm-status { color: #b32d2e; }

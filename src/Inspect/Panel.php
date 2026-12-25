@@ -87,9 +87,29 @@ final class Panel {
 			'closeUrl'     => $plain,
 			'toggleUrl'    => $context['without_rules'] ? Collector::inspect_url( $plain ) : self::without_rules_url( Collector::inspect_url( $plain ) ),
 			'inspectLabel' => __( 'Scripts on this page', 'performant-script-manager' ),
+			'path'         => $context['path'],
+			'postType'     => $context['post_type'],
+			'postTypes'    => self::public_post_types(),
 		);
 		$json    = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP );
 		echo '<script type="application/json" id="perfsm-panel-data">' . $json . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with < and & escaped.
+	}
+
+	/**
+	 * The public post types, for the "Every ..." choice.
+	 *
+	 * @return array<int, array{name: string, label: string}>
+	 */
+	private static function public_post_types(): array {
+		$types = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
+			$types[] = array(
+				'name'  => $type->name,
+				'label' => $type->labels->singular_name,
+			);
+		}
+
+		return $types;
 	}
 
 	/**
