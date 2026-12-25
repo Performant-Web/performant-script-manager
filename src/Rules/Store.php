@@ -97,6 +97,32 @@ final class Store {
 	}
 
 	/**
+	 * Put a rule back under its own id, for Undo of a delete. Keeps next_id ahead of it; the cap still applies.
+	 *
+	 * @param Rule $rule The rule, with the id it had.
+	 * @return true|WP_Error perfsm_cap at the cap, perfsm_exists when the id is taken.
+	 */
+	public static function restore( Rule $rule ) {
+		$stored = self::read();
+		if ( isset( $stored['rules'][ $rule->id ] ) ) {
+			return new WP_Error( 'perfsm_exists', __( 'That rule already exists.', 'performant-script-manager' ), array( 'status' => 409 ) );
+		}
+		if ( count( $stored['rules'] ) >= self::CAP ) {
+			return new WP_Error(
+				'perfsm_cap',
+				__( 'This site already has 150 rules, the most it can keep. Delete one before adding another.', 'performant-script-manager' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		$stored['rules'][ $rule->id ] = $rule->to_array();
+		$stored['next_id']            = max( $stored['next_id'], $rule->id + 1 );
+		self::write( $stored );
+
+		return true;
+	}
+
+	/**
 	 * Remove a rule and hand it back for the log. Null when it does not exist.
 	 *
 	 * @param int $id Rule id.
