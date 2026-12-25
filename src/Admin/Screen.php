@@ -61,13 +61,15 @@ final class Screen {
 		}
 		$base = plugins_url( 'assets/', PERFSM_FILE );
 		wp_enqueue_style( 'perfsm-screen', $base . 'screen.css', array(), PERFSM_VERSION );
-		wp_enqueue_script( 'perfsm-screen', $base . 'screen.js', array( 'wp-api-fetch', 'wp-i18n' ), PERFSM_VERSION, true );
+		wp_enqueue_script( 'perfsm-screen', $base . 'screen.js', array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), PERFSM_VERSION, true );
 		wp_localize_script(
 			'perfsm-screen',
 			'perfsmScreen',
 			array(
-				'namespace' => \Performant\ScriptManager\Rest\Routes::NAMESPACE,
-				'failed'    => __( 'That did not work. Try again.', 'performant-script-manager' ),
+				'namespace'  => \Performant\ScriptManager\Rest\Routes::NAMESPACE,
+				'failed'     => __( 'That did not work. Try again.', 'performant-script-manager' ),
+				'copied'     => __( 'Diagnostics copied.', 'performant-script-manager' ),
+				'copyFailed' => __( 'The text is selected. Press Ctrl+C or Cmd+C to copy it.', 'performant-script-manager' ),
 			)
 		);
 	}
@@ -128,6 +130,7 @@ final class Screen {
 		Tables::rules( $rules );
 		Tables::log( $lines );
 		self::settings_form();
+		self::diagnostics( $rules, $lines );
 		echo '</div>';
 	}
 
@@ -241,5 +244,18 @@ final class Screen {
 		echo '<p><label><input type="checkbox" name="keep_data" value="1"' . checked( $settings['keep_data'], true, false ) . '> ' . esc_html__( 'Keep the rules and log when the plugin is deleted', 'performant-script-manager' ) . '</label></p>';
 		submit_button( __( 'Save settings', 'performant-script-manager' ) );
 		echo '</form>';
+	}
+
+	/**
+	 * Section 7: the diagnostics text, read-only, with a button that copies it. Nothing is sent anywhere.
+	 *
+	 * @param Rule[]                           $rules Rules, already loaded for the screen.
+	 * @param array<int, array<string, mixed>> $lines Log lines, already loaded for the screen.
+	 */
+	private static function diagnostics( array $rules, array $lines ): void {
+		echo '<h2>' . esc_html__( 'Copy diagnostics', 'performant-script-manager' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Copy this text into a support request. It lists the plugin, the site and the rules. It holds no names, email addresses or log contents.', 'performant-script-manager' ) . '</p>';
+		echo '<p><textarea id="perfsm-diagnostics" class="large-text code" rows="12" readonly>' . esc_textarea( Diagnostics::text( $rules, $lines ) ) . '</textarea></p>';
+		echo '<p><button type="button" class="button" id="perfsm-copy">' . esc_html__( 'Copy diagnostics', 'performant-script-manager' ) . '</button></p>';
 	}
 }

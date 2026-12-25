@@ -178,6 +178,7 @@ All free. Basic job done completely (STANDARDS §2).
 | 11 | `Admin\Screen` (with `Admin\Tables` for the rules and log tables and `Admin\Wording` for plain-language text) | Tools → Script Manager: status, rules, log, safe mode, URL field | Store, Log |
 | 12 | `Cli\Command` | `wp script-manager` | Store, Log, State |
 | 13 | `Rest\Routes` | Save, publish, delete, undo, safe mode, inspect-by-URL | Store, Log |
+| 14 | `Admin\Diagnostics` | The Copy diagnostics text: versions, safe mode, settings, rule counts and one line per rule, the index size, active plugins; no names or email addresses; sent nowhere | Store, Log, Settings, Index, State |
 
 **How a request is handled.**
 1. On `plugins_loaded`: if the constant is true, stop. Otherwise read the autoload option `perfsm_index`.

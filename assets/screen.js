@@ -67,4 +67,30 @@
 			} );
 		} );
 	}
+
+	// The text is selected either way, so a failed copy still leaves the owner one keystroke away.
+	function copyDiagnostics( area ) {
+		area.select();
+		if ( navigator.clipboard && window.isSecureContext ) {
+			return navigator.clipboard.writeText( area.value );
+		}
+		return new Promise( function ( resolve, reject ) {
+			if ( document.execCommand( 'copy' ) ) {
+				resolve();
+			} else {
+				reject();
+			}
+		} );
+	}
+
+	var copy = document.getElementById( 'perfsm-copy' );
+	if ( copy ) {
+		copy.addEventListener( 'click', function () {
+			copyDiagnostics( document.getElementById( 'perfsm-diagnostics' ) ).then( function () {
+				window.wp.a11y.speak( config.copied );
+			}, function () {
+				fail( config.copyFailed );
+			} );
+		} );
+	}
 }() );
