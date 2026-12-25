@@ -175,7 +175,7 @@ All free. Basic job done completely (STANDARDS §2).
 | 8 | `Inspect\Owner` | Maps a source URL to plugin, theme, WordPress or host name | none |
 | 9 | `Inspect\Panel` | The front-end panel and the admin-bar link; loads its script and style only in inspect mode | Collector, REST |
 | 10 | `Log\Changes` | The change log (200 lines) and each line's "before" state for Undo | Store |
-| 11 | `Admin\Screen` | Tools → Script Manager: status, rules, log, safe mode, URL field | Store, Log |
+| 11 | `Admin\Screen` (with `Admin\Tables` for the rules and log tables and `Admin\Wording` for plain-language text) | Tools → Script Manager: status, rules, log, safe mode, URL field | Store, Log |
 | 12 | `Cli\Command` | `wp script-manager` | Store, Log, State |
 | 13 | `Rest\Routes` | Save, publish, delete, undo, safe mode, inspect-by-URL | Store, Log |
 

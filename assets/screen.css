@@ -1,0 +1,4 @@
+.perfsm-screen .perfsm-rules,
+.perfsm-screen .perfsm-log { margin-top: 8px; }
+.perfsm-screen td .button { margin: 0 4px 4px 0; }
+.perfsm-screen .spinner.is-active { float: none; vertical-align: middle; }
