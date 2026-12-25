@@ -1,6 +1,8 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { securityProbe } from '../utils/debug-log';
+import type { APIRequestContext } from '@playwright/test';
+import { securityProbe, wpCli } from '../utils/debug-log';
 import { setPluginStatus } from '../utils/main-flow';
+import { submitLoginForm } from '../utils/login';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
 // subscribers and requests without a valid nonce, and nothing changes. An empty plugin has none. The
@@ -8,7 +10,29 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [];
+const NS = '/performant-script-manager/v1';
+const REST: string[] = [
+	NS, // WordPress's own namespace index: public by design, it lists the routes and changes nothing.
+	`${ NS }/rules`,
+	`${ NS }/rules/publish`,
+	`${ NS }/rules/(?P<id>\\d+)/publish`,
+	`${ NS }/rules/(?P<id>\\d+)`,
+	`${ NS }/undo/(?P<log_id>\\d+)`,
+	`${ NS }/safe`,
+	`${ NS }/inspect`,
+];
+// One request per route (the namespace index aside); each must be refused before it does anything.
+const CALLS: { method: string; route: string; body?: object }[] = [
+	{ method: 'POST', route: '/rules', body: { items: [ { handle: 'jquery', kind: 'script', owner: { type: 'wordpress' } } ], scope: { type: 'page', path: '/' } } },
+	{ method: 'POST', route: '/rules/publish' },
+	{ method: 'POST', route: '/rules/1/publish' },
+	{ method: 'DELETE', route: '/rules/1' },
+	{ method: 'POST', route: '/undo/1' },
+	{ method: 'POST', route: '/safe', body: { on: true } },
+	{ method: 'GET', route: '/inspect&url=%2F' },
+];
+const SUBSCRIBER = 'perfsm-e2e-subscriber';
+const SUBSCRIBER_PASS = 'perfsm-e2e-subscriber-pass';
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -20,7 +44,10 @@ test.describe( 'Org pain suite: our entry points', () => {
 		securityProbe( 'on' );
 	} );
 
-	test.afterAll( () => securityProbe( 'off' ) );
+	test.afterAll( () => {
+		securityProbe( 'off' );
+		wpCli( `user delete ${ SUBSCRIBER } --yes` );
+	} );
 
 	test( 'are the ones this spec checks', async ( { page } ) => {
 		const response = await page.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe' );
@@ -30,4 +57,42 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
 	} );
+
+	test( 'REST routes refuse visitors, subscribers and a missing or wrong nonce, and nothing changes', async ( { page, browser, baseURL } ) => {
+		const before = ourOptions();
+		const visitor = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		await expectRefused( visitor.request, '', [ 401 ], 'anonymous' );
+
+		wpCli( `user create ${ SUBSCRIBER } ${ SUBSCRIBER }@example.com --role=subscriber --user_pass=${ SUBSCRIBER_PASS }` );
+		const subscriber = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const subscriberPage = await subscriber.newPage();
+		await submitLoginForm( subscriberPage, SUBSCRIBER, SUBSCRIBER_PASS );
+		const probe = await subscriber.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=wp_rest' );
+		const nonce = ( ( await probe.json() ) as Probe ).nonce;
+		expect( nonce, 'the subscriber has a REST nonce of their own' ).not.toBe( '' );
+		await expectRefused( subscriber.request, nonce, [ 403 ], 'a subscriber with a valid nonce' );
+
+		await expectRefused( page.request, '', [ 401 ], 'the administrator without a nonce' );
+		await expectRefused( page.request, 'not-a-nonce', [ 403 ], 'the administrator with a wrong nonce' );
+
+		await visitor.close();
+		await subscriber.close();
+		expect( ourOptions(), 'no option of ours changed' ).toEqual( before );
+	} );
 } );
+
+async function expectRefused( request: APIRequestContext, nonce: string, statuses: number[], who: string ): Promise< void > {
+	for ( const call of CALLS ) {
+		const response = await request.fetch( `/?rest_route=${ NS }${ call.route }`, {
+			method: call.method,
+			headers: nonce ? { 'X-WP-Nonce': nonce } : {},
+			data: call.body,
+		} );
+		expect( statuses, `${ call.method } ${ call.route } as ${ who }` ).toContain( response.status() );
+	}
+}
+
+/** Our options and their values, to show a refused request changed nothing. */
+function ourOptions(): string {
+	return wpCli( `option list --search='perfsm_*' --format=json` );
+}

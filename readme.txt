@@ -17,3 +17,4 @@ Performant Script Manager is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* REST routes for the panel and the screen: save rules (in test mode), publish one or all, delete, undo, the safe-mode switch and a page's inspect link by URL. Administrators only; every change is logged.

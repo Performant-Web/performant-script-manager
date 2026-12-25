@@ -202,7 +202,7 @@ All free. Basic job done completely (STANDARDS §2).
 
 Rules cap: 150 per site, chosen so the index stays under 2 KB (STANDARDS §4.3); the developer measures and adjusts (§15.2). Multisite: all options are per site.
 
-**Hooks and REST:** routes under `performant-script-manager/v1`, all `manage_options` with a REST nonce: `POST /rules`, `POST /rules/{id}/publish`, `DELETE /rules/{id}`, `POST /undo/{log-id}`, `POST /safe`, `GET /inspect?url=`. Filter `perfsm_never_dequeue` (array of handles never dequeued; the default list is `admin-bar` and our own `perfsm-panel`, script and style, so the admin can always reach the panel). Action `perfsm_rule_applied` with the rule and the outcome, for developers.
+**Hooks and REST:** routes under `performant-script-manager/v1`, all `manage_options` with a REST nonce: `POST /rules`, `POST /rules/{id}/publish`, `POST /rules/publish` (every test rule), `DELETE /rules/{id}`, `POST /undo/{log-id}`, `POST /safe`, `GET /inspect?url=`. Filter `perfsm_never_dequeue` (array of handles never dequeued; the default list is `admin-bar` and our own `perfsm-panel`, script and style, so the admin can always reach the panel). Action `perfsm_rule_applied` with the rule and the outcome, for developers.
 
 **Admin UI:** one submenu, Tools → Script Manager. Empty, loading and error states for the table and the log. WordPress components only; accessible per STANDARDS §8.5.
 
@@ -217,7 +217,7 @@ Rules cap: 150 per site, chosen so the index stays under 2 KB (STANDARDS §4.3);
 | `src/Inspect/*` | F1, F3, F7 | administrator, editor (no access) |
 | `src/Log/Changes.php` | F5 | administrator |
 | `src/Admin/Screen.php` | F6, F8 | administrator, editor (no access) |
-| `src/Rest/Routes.php` | F2, F4, F5, F6 | administrator, editor (denied) |
+| `src/Rest/Routes.php`, `InspectUrl.php` | F2, F4, F5, F6 | administrator, editor (denied) |
 | `src/Cli/Command.php` | F9 | WP-CLI |
 
 ## 10. Performance budget
