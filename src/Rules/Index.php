@@ -65,7 +65,9 @@ final class Index {
 	 * @return array{keys: string, safe: bool, test: bool, live: bool}
 	 */
 	public static function read(): array {
-		$stored = get_option( self::OPTION, array() );
+		// Straight from alloptions: a missing option then costs no query, which is the common case on a visitor's request.
+		$all    = wp_load_alloptions();
+		$stored = isset( $all[ self::OPTION ] ) ? maybe_unserialize( $all[ self::OPTION ] ) : array();
 		$stored = is_array( $stored ) ? $stored : array();
 
 		return array(

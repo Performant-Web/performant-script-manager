@@ -17,13 +17,15 @@ class FrontRequest {
 	/**
 	 * Load a front-end URL as a visitor or a role.
 	 *
-	 * @param string      $path Path under the home URL.
-	 * @param string|null $role Role of a new user to act as; null for a visitor.
+	 * @param string          $path Path under the home URL.
+	 * @param string|int|null $role Role of a new user to act as, the id of an existing user, or null for a visitor.
 	 * @return array{scripts: string[], styles: string[], html: string}
 	 */
-	public static function get( string $path, ?string $role = null ): array {
+	public static function get( string $path, string|int|null $role = null ): array {
 		if ( null === $role ) {
 			wp_set_current_user( 0 );
+		} elseif ( is_int( $role ) ) {
+			wp_set_current_user( $role );
 		} else {
 			wp_set_current_user( self::create_user( $role ) );
 		}

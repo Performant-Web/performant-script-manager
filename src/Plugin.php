@@ -35,6 +35,8 @@ final class Plugin {
 			}
 		);
 
+		Rules\Applier::boot();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

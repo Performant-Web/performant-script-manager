@@ -21,11 +21,12 @@ final class Store {
 	/**
 	 * All rules, oldest id first.
 	 *
+	 * @param bool $fresh False on a visitor's request: the object cache may answer, and other options' misses stay cached.
 	 * @return Rule[]
 	 */
-	public static function all(): array {
+	public static function all( bool $fresh = true ): array {
 		$rules = array();
-		foreach ( self::read()['rules'] as $data ) {
+		foreach ( self::read( $fresh )['rules'] as $data ) {
 			$rule = self::hydrate( $data );
 			if ( $rule ) {
 				$rules[] = $rule;
@@ -116,11 +117,14 @@ final class Store {
 	/**
 	 * Read straight from the database, bypassing the object cache, so a write never builds on a stale copy.
 	 *
+	 * @param bool $fresh Whether to bypass the cache; false only for a read that never writes.
 	 * @return array{next_id: int, rules: array<int, array<string, mixed>>}
 	 */
-	private static function read(): array {
-		wp_cache_delete( self::OPTION, 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
+	private static function read( bool $fresh = true ): array {
+		if ( $fresh ) {
+			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
 		$stored = get_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
 		$rules  = is_array( $stored['rules'] ?? null ) ? $stored['rules'] : array();
