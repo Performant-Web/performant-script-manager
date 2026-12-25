@@ -168,7 +168,7 @@ final class Applier {
 		}
 
 		self::$matched = array();
-		$path          = Matcher::normalise( self::request_uri(), (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+		$path          = self::request_path();
 		$post_type     = self::post_type();
 		if ( ! Index::needs_rules( Index::key_for_path( $path ), $post_type, current_user_can( 'manage_options' ) ) ) {
 			return self::$matched;
@@ -186,7 +186,7 @@ final class Applier {
 	/**
 	 * The post type of a single view or post type archive, else null.
 	 */
-	private static function post_type(): ?string {
+	public static function post_type(): ?string {
 		$object = get_queried_object();
 		if ( is_singular() && $object instanceof \WP_Post ) {
 			return $object->post_type;
@@ -199,6 +199,13 @@ final class Applier {
 	}
 
 	/**
+	 * The request path as the rules see it: relative to the home URL, normalised.
+	 */
+	public static function request_path(): string {
+		return Matcher::normalise( self::request_uri(), (string) wp_parse_url( home_url(), PHP_URL_PATH ) );
+	}
+
+	/**
 	 * The raw request URI.
 	 */
 	private static function request_uri(): string {
@@ -208,7 +215,7 @@ final class Applier {
 	/**
 	 * Whether this is a page a visitor loads. The hooks don't fire elsewhere; this is the belt to that braces.
 	 */
-	private static function is_front_request(): bool {
+	public static function is_front_request(): bool {
 		$login = 'wp-login.php' === ( $GLOBALS['pagenow'] ?? '' );
 
 		return ! ( is_admin() || wp_doing_ajax() || wp_doing_cron() || $login || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) );
@@ -217,7 +224,7 @@ final class Applier {
 	/**
 	 * F7: an administrator with a valid nonce asked to see this page without rules.
 	 */
-	private static function is_view_without_rules(): bool {
+	public static function is_view_without_rules(): bool {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The nonce is verified on the next line.
 		if ( ! isset( $_GET['perfsm_norules'], $_GET['_wpnonce'] ) || '1' !== $_GET['perfsm_norules'] ) {
 			return false;
