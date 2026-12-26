@@ -41,6 +41,16 @@ class ReadmeTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '= Device rules and page caches =', $this->readme() );
 	}
 
+	public function test_the_v02_faqs_and_changelog_exist() {
+		foreach ( array( '= What may a URL expression contain? =', '= What does a handle pattern match? =', '= What is in an export file? =', '= 0.2.0 =' ) as $heading ) {
+			$this->assertStringContainsString( $heading, $this->readme() );
+		}
+	}
+
+	public function test_external_services_section_still_says_none() {
+		$this->assertMatchesRegularExpression( '/== External services ==\s+This plugin connects to no outside service/', $this->readme() );
+	}
+
 	public function test_readme_is_released_not_in_development() {
 		$this->assertStringNotContainsString( 'in development and not yet released', $this->readme() );
 	}

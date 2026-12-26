@@ -168,4 +168,21 @@ class IndexTest extends WP_UnitTestCase {
 		);
 		$this->assertStringStartsWith( '*=', Index::read()['keys'] );
 	}
+
+	public function test_150_rules_with_20_expressions_patterns_and_devices_stay_under_2kb() {
+		$rules = array();
+		for ( $i = 0; $i < 150; $i++ ) {
+			$rules[] = $i < 20
+				? $this->rule(
+					array(
+						'type'  => 'regex',
+						'regex' => '^/' . str_repeat( 'z', 195 ) . sprintf( '%02d', $i ) . '$',
+					)
+				)
+				: $this->page( '/page-' . $i . '/' );
+		}
+		Index::rebuild( $rules );
+
+		$this->assertLessThan( 2048, strlen( maybe_serialize( get_option( Index::OPTION ) ) ) );
+	}
 }
