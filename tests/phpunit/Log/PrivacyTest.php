@@ -181,4 +181,28 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Performant Script Manager', implode( ' ', wp_list_pluck( $suggested, 'policy_text' ) ) );
 		set_current_screen( 'front' );
 	}
+
+	public function test_import_line_is_exported_and_erased() {
+		wp_set_current_user( $this->a );
+		$id = Store::add( $this->rule( 'imp-one', $this->a ) );
+		Changes::record_batch(
+			'import',
+			array(
+				array(
+					'rule_id' => $id,
+					'before'  => null,
+					'after'   => Store::get( $id )->to_array(),
+				),
+			),
+			'1 added, 0 skipped'
+		);
+		wp_set_current_user( 0 );
+
+		$this->assertCount( 1, $this->group( Privacy::export( 'a@example.org' ), 'perfsm-log' ) );
+		Privacy::erase( 'a@example.org' );
+		$line = Changes::lines()[0];
+		$this->assertSame( 0, $line['user_id'] );
+		$this->assertSame( 0, $line['items'][0]['after']['user_id'] );
+		$this->assertCount( 0, $this->group( Privacy::export( 'a@example.org' ), 'perfsm-log' ) );
+	}
 }

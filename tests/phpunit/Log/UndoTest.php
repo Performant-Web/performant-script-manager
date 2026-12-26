@@ -86,4 +86,47 @@ class UndoTest extends WP_UnitTestCase {
 		$this->assertSame( 'live', Store::get( $rule->id )->state );
 		$this->assertSame( $publish, Changes::lines()[0]['id'] );
 	}
+
+	private function import_two(): int {
+		$items = array();
+		foreach ( array( 'imp-one', 'imp-two' ) as $handle ) {
+			$id      = Store::add( $this->rule()->with( array( 'handle' => $handle ) ) );
+			$items[] = array(
+				'rule_id' => $id,
+				'before'  => null,
+				'after'   => Store::get( $id )->to_array(),
+			);
+		}
+		return Changes::record_batch( 'import', $items, '2 added, 0 skipped' );
+	}
+
+	public function test_undo_of_an_import_removes_exactly_the_imported_rules() {
+		$keep = $this->save();
+		$line = $this->import_two();
+		$this->assertTrue( Changes::undo( $line ) );
+		$this->assertSame( array( $keep->id ), array_map( static fn( Rule $r ): int => $r->id, Store::all() ) );
+	}
+
+	public function test_undo_of_an_import_is_stale_after_one_rule_is_published() {
+		$line = $this->import_two();
+		$rule = Store::all()[0];
+		$live = $rule->with( array( 'state' => 'live' ) );
+		Store::update( $live );
+		$later = Changes::record( 'publish', $rule, $live );
+		$error = Changes::undo( $line );
+		$this->assertWPError( $error );
+		$this->assertSame( 'perfsm_undo_stale', $error->get_error_code() );
+		$this->assertSame( 409, $error->get_error_data()['status'] );
+		$this->assertSame( $later, $error->get_error_data()['later_id'] );
+		$this->assertSame( 2, Store::count() );
+	}
+
+	public function test_undoing_the_undo_restores_the_imported_rules() {
+		$line = $this->import_two();
+		$ids  = array_map( static fn( Rule $r ): int => $r->id, Store::all() );
+		Changes::undo( $line );
+		$this->assertSame( 0, Store::count() );
+		$this->assertTrue( Changes::undo( Changes::lines()[0]['id'] ) );
+		$this->assertSame( $ids, array_map( static fn( Rule $r ): int => $r->id, Store::all() ) );
+	}
 }
