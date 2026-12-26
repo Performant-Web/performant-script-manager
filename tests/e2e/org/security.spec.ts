@@ -34,7 +34,8 @@ const CALLS: { method: string; route: string; body?: object }[] = [
 const SUBSCRIBER = 'perfsm-e2e-subscriber';
 const SUBSCRIBER_PASS = 'perfsm-e2e-subscriber-pass';
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+// The settings form on Tools → Script Manager (Admin\Screen, #46).
+const ADMIN_POST: string[] = [ 'admin_post_perfsm_settings' ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -42,6 +43,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setPluginStatus( requestUtils, 'active' );
 		securityProbe( 'on' );
+		wpCli( `user create ${ SUBSCRIBER } ${ SUBSCRIBER }@example.com --role=subscriber --user_pass=${ SUBSCRIBER_PASS }` );
 	} );
 
 	test.afterAll( () => {
@@ -63,7 +65,6 @@ test.describe( 'Org pain suite: our entry points', () => {
 		const visitor = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 		await expectRefused( visitor.request, '', [ 401 ], 'anonymous' );
 
-		wpCli( `user create ${ SUBSCRIBER } ${ SUBSCRIBER }@example.com --role=subscriber --user_pass=${ SUBSCRIBER_PASS }` );
 		const subscriber = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 		const subscriberPage = await subscriber.newPage();
 		await submitLoginForm( subscriberPage, SUBSCRIBER, SUBSCRIBER_PASS );
@@ -79,7 +80,40 @@ test.describe( 'Org pain suite: our entry points', () => {
 		await subscriber.close();
 		expect( ourOptions(), 'no option of ours changed' ).toEqual( before );
 	} );
+
+	test( 'the settings form refuses visitors, subscribers and a missing or wrong nonce, and nothing changes', async ( { page, browser, baseURL } ) => {
+		const before = ourOptions();
+		const visitor = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		await expectSettingsRefused( visitor.request, '', 'anonymous' );
+
+		const subscriber = await browser.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const subscriberPage = await subscriber.newPage();
+		await submitLoginForm( subscriberPage, SUBSCRIBER, SUBSCRIBER_PASS );
+		const probe = await subscriber.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfsm_settings' );
+		const nonce = ( ( await probe.json() ) as Probe ).nonce;
+		expect( nonce, 'the subscriber has a settings nonce of their own' ).not.toBe( '' );
+		await expectSettingsRefused( subscriber.request, nonce, 'a subscriber with a valid nonce' );
+
+		await expectSettingsRefused( page.request, '', 'the administrator without a nonce' );
+		await expectSettingsRefused( page.request, 'not-a-nonce', 'the administrator with a wrong nonce' );
+
+		await visitor.close();
+		await subscriber.close();
+		expect( ourOptions(), 'no option of ours changed' ).toEqual( before );
+	} );
 } );
+
+/** Post the settings form; a refusal is never the redirect that follows a save. */
+async function expectSettingsRefused( request: APIRequestContext, nonce: string, who: string ): Promise< void > {
+	const response = await request.post( '/wp-admin/admin-post.php', {
+		form: { action: 'perfsm_settings', _wpnonce: nonce, admin_bar_link: '1' },
+		maxRedirects: 0,
+	} );
+	expect( response.headers().location ?? '', `the settings form as ${ who } is not saved` ).not.toContain( 'perfsm_saved' );
+	if ( who !== 'anonymous' ) {
+		expect( response.status(), `the settings form as ${ who }` ).toBe( 403 );
+	}
+}
 
 async function expectRefused( request: APIRequestContext, nonce: string, statuses: number[], who: string ): Promise< void > {
 	for ( const call of CALLS ) {
