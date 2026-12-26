@@ -20,6 +20,9 @@ final class Wording {
 	 * @param array<string, mixed> $line Log line.
 	 */
 	public static function what( array $line ): string {
+		if ( ! empty( $line['items'] ) ) {
+			return self::batch( $line );
+		}
 		$text = self::action( (string) $line['action'] );
 
 		$rule = $line['after'] ?? $line['before'];
@@ -33,6 +36,26 @@ final class Wording {
 		}
 
 		return $text;
+	}
+
+	/**
+	 * A batch line (import, or the undo of one) in words.
+	 *
+	 * @param array<string, mixed> $line Log line with items.
+	 */
+	private static function batch( array $line ): string {
+		$count = count( $line['items'] );
+		if ( 'import' === $line['action'] ) {
+			/* translators: %d: number of rules */
+			$text = sprintf( _n( 'Imported %d rule', 'Imported %d rules', $count, 'performant-script-manager' ), $count );
+			if ( preg_match( '/(\d+) skipped/', (string) $line['note'], $m ) ) {
+				/* translators: %d: number of rules skipped */
+				$text .= ' (' . sprintf( __( '%d skipped', 'performant-script-manager' ), (int) $m[1] ) . ')';
+			}
+			return $text;
+		}
+		/* translators: %d: number of rules */
+		return sprintf( _n( 'Undid import of %d rule', 'Undid import of %d rules', $count, 'performant-script-manager' ), $count );
 	}
 
 	/**
@@ -84,6 +107,7 @@ final class Wording {
 			'delete'  => __( 'Deleted', 'performant-script-manager' ),
 			'undo'    => __( 'Undid a change to', 'performant-script-manager' ),
 			'safe'    => __( 'Safe mode', 'performant-script-manager' ),
+			'import'  => __( 'Imported rules', 'performant-script-manager' ),
 		);
 
 		return $words[ $action ] ?? $action;

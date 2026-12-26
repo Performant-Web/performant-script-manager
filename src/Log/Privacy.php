@@ -223,6 +223,13 @@ final class Privacy {
 					$found = self::forget( $lines[ $id ][ $key ], $user_id ) || $found;
 				}
 			}
+			foreach ( (array) ( $line['items'] ?? array() ) as $n => $item ) { // A batch line holds a before/after pair per rule.
+				foreach ( array( 'before', 'after' ) as $key ) {
+					if ( is_array( $item[ $key ] ?? null ) ) {
+						$found = self::forget( $lines[ $id ]['items'][ $n ][ $key ], $user_id ) || $found;
+					}
+				}
+			}
 		}
 		if ( $found ) {
 			$stored['lines'] = $lines;
