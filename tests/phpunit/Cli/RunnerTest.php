@@ -180,4 +180,48 @@ class RunnerTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'all', 'mobile' ), array_column( Runner::rules(), 'device' ) );
 	}
+
+	private function read( string $path ): string {
+		return (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A temp file in a test.
+	}
+
+	private function write( string $path, string $text ): void {
+		file_put_contents( $path, $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temp file in a test.
+	}
+
+	public function test_export_to_a_new_file_matches_the_route_and_import_reads_it(): void {
+		$this->add( $this->page( '/a' ), 'one' );
+		$this->add( $this->page( '/b' ), 'two' );
+		$path = wp_tempnam( 'perfsm' );
+		wp_delete_file( $path );
+
+		$this->assertSame( $path, Runner::export( $path ) );
+		$this->assertSame( \Performant\ScriptManager\Transfer\Exporter::json() . "\n", $this->read( $path ) );
+
+		$first = Runner::import( $path );
+		$this->assertSame( 0, $first['added'] );
+		$this->assertSame( 2, $first['skipped'] );
+		foreach ( Store::all() as $rule ) {
+			Store::delete( $rule->id );
+		}
+		$second = Runner::import( $path );
+		$this->assertSame( 2, $second['added'] );
+		wp_delete_file( $path );
+	}
+
+	public function test_export_to_an_existing_file_errors_and_leaves_it(): void {
+		$this->add( $this->page( '/a' ) );
+		$path = wp_tempnam( 'perfsm' );
+		$this->write( $path, 'mine' );
+
+		$result = Runner::export( $path );
+		$this->assertWPError( $result );
+		$this->assertSame( 'File exists: ' . $path . '.', $result->get_error_message() );
+		$this->assertSame( 'mine', $this->read( $path ) );
+		wp_delete_file( $path );
+	}
+
+	public function test_import_of_a_missing_file_is_an_error(): void {
+		$this->assertWPError( Runner::import( '/nonexistent/perfsm.json' ) );
+	}
 }

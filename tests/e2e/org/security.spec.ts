@@ -20,6 +20,8 @@ const REST: string[] = [
 	`${ NS }/undo/(?P<log_id>\\d+)`,
 	`${ NS }/safe`,
 	`${ NS }/inspect`,
+	`${ NS }/export`,
+	`${ NS }/import`,
 ];
 // One request per route (the namespace index aside); each must be refused before it does anything.
 const CALLS: { method: string; route: string; body?: object }[] = [
@@ -30,6 +32,8 @@ const CALLS: { method: string; route: string; body?: object }[] = [
 	{ method: 'POST', route: '/undo/1' },
 	{ method: 'POST', route: '/safe', body: { on: true } },
 	{ method: 'GET', route: '/inspect&url=%2F' },
+	{ method: 'GET', route: '/export' },
+	{ method: 'POST', route: '/import', body: { content: '{}' } },
 ];
 const SUBSCRIBER = 'perfsm-e2e-subscriber';
 const SUBSCRIBER_PASS = 'perfsm-e2e-subscriber-pass';

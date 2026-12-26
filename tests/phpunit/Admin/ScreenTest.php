@@ -195,4 +195,16 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Phones and tablets only', $out );
 		$this->assertStringContainsString( 'Pages matching the expression ^/(en|fr)/shop/&lt;b&gt;', $out );
 	}
+
+	public function test_export_is_disabled_without_rules_and_enabled_with_one() {
+		$html = $this->output();
+		$this->assertMatchesRegularExpression( '/id="perfsm-export" disabled/', $html );
+		$this->assertStringContainsString( 'There are no rules to export yet.', $html );
+
+		Store::add( $this->rule( 'one' ) );
+		$html = $this->output();
+		$this->assertDoesNotMatchRegularExpression( '/id="perfsm-export" disabled/', $html );
+		$this->assertStringNotContainsString( 'There are no rules to export yet.', $html );
+		$this->assertStringContainsString( 'perfsm-import-file', $html );
+	}
 }
