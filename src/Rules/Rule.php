@@ -20,6 +20,8 @@ final class Rule {
 
 	private const KINDS  = array( 'script', 'style' );
 	private const STATES = array( 'test', 'live' );
+	public const DEVICES = array( 'all', 'mobile', 'other' );
+
 	private const OWNERS = array( 'plugin', 'theme', 'wordpress', 'host', 'unknown' );
 
 	/**
@@ -33,6 +35,7 @@ final class Rule {
 	 * @param array<string, string> $owner   type, slug, name.
 	 * @param int                   $user_id Who last changed it.
 	 * @param int                   $changed Unix time of the last change.
+	 * @param string                $device  all, mobile (phones and tablets) or other (F11).
 	 * @throws InvalidArgumentException When a field is out of shape.
 	 */
 	public function __construct(
@@ -43,13 +46,17 @@ final class Rule {
 		public string $state,
 		public array $owner,
 		public int $user_id,
-		public int $changed
+		public int $changed,
+		public string $device = 'all'
 	) {
 		if ( ! self::valid_handle( $handle ) ) {
 			throw new InvalidArgumentException( 'Invalid handle.' );
 		}
 		if ( ! in_array( $kind, self::KINDS, true ) || ! in_array( $state, self::STATES, true ) ) {
 			throw new InvalidArgumentException( 'Invalid kind or state.' );
+		}
+		if ( ! in_array( $device, self::DEVICES, true ) ) {
+			throw new InvalidArgumentException( 'Devices must be all, mobile or other.' );
 		}
 		if ( ! self::valid_scope( $scope ) || ! self::valid_owner( $owner ) ) {
 			throw new InvalidArgumentException( 'Invalid scope or owner.' );
@@ -78,7 +85,9 @@ final class Rule {
 				'name' => sanitize_text_field( (string) ( $owner['name'] ?? '' ) ),
 			),
 			(int) ( $data['user_id'] ?? 0 ),
-			(int) ( $data['changed'] ?? 0 )
+			(int) ( $data['changed'] ?? 0 ),
+			// A v0.1 rule has no device: it applies everywhere.
+			is_scalar( $data['device'] ?? null ) ? (string) $data['device'] : 'all'
 		);
 	}
 
@@ -97,6 +106,7 @@ final class Rule {
 			'owner'   => $this->owner,
 			'user_id' => $this->user_id,
 			'changed' => $this->changed,
+			'device'  => $this->device,
 		);
 	}
 

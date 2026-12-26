@@ -40,6 +40,7 @@ class RuleTest extends WP_UnitTestCase {
 				),
 				'user_id' => 1,
 				'changed' => 1700000000,
+				'device'  => 'all',
 			),
 			$changes
 		);
@@ -137,6 +138,12 @@ class RuleTest extends WP_UnitTestCase {
 			'path' => '/a',
 		);
 		new Rule( 1, 'a-script', 'script', $scope, 'test', array( 'slug' => 'x' ), 1, 1 );
+	}
+
+	public function test_an_unknown_device_is_rejected_with_a_plain_message() {
+		$this->expectException( InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'Devices must be all, mobile or other.' );
+		Rule::from_array( $this->data( array( 'device' => 'tablet' ) ) );
 	}
 
 	public function test_a_handle_pattern_round_trips() {
