@@ -116,4 +116,44 @@ final class Command {
 		}
 		WP_CLI::success( State::is_safe() ? 'Safe mode is on.' : 'Safe mode is off.' );
 	}
+
+	/**
+	 * Print the rules file, or write it to a file that does not exist yet.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<file>]
+	 * : Where to write it. Without it the JSON is printed.
+	 *
+	 * @param array<int, string> $args Positional arguments.
+	 */
+	public function export( array $args ): void {
+		$result = Runner::export( $args[0] ?? null );
+		if ( is_wp_error( $result ) ) {
+			WP_CLI::error( $result->get_error_message() );
+		}
+		if ( isset( $args[0] ) ) {
+			WP_CLI::success( sprintf( 'Wrote %s.', $args[0] ) );
+			return;
+		}
+		WP_CLI::line( $result );
+	}
+
+	/**
+	 * Import rules from a file. They arrive in test mode.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <file>
+	 * : The rules file.
+	 *
+	 * @param array<int, string> $args Positional arguments.
+	 */
+	public function import( array $args ): void {
+		$result = Runner::import( (string) $args[0] );
+		if ( is_wp_error( $result ) ) {
+			WP_CLI::error( $result->get_error_message() );
+		}
+		WP_CLI::success( sprintf( '%d added, %d skipped.', $result['added'], $result['skipped'] ) );
+	}
 }

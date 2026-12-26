@@ -68,6 +68,7 @@ final class Screen {
 			array(
 				'namespace'  => \Performant\ScriptManager\Rest\Routes::NAMESPACE,
 				'failed'     => __( 'That did not work. Try again.', 'performant-script-manager' ),
+				'noFile'     => __( 'Choose a rules file first.', 'performant-script-manager' ),
 				'copied'     => __( 'Diagnostics copied.', 'performant-script-manager' ),
 				'copyFailed' => __( 'The text is selected. Press Ctrl+C or Cmd+C to copy it.', 'performant-script-manager' ),
 			)
@@ -123,11 +124,17 @@ final class Screen {
 		if ( isset( $_GET['perfsm_published'] ) ) {
 			self::notice( __( 'Published. If a page cache is on, purge it so visitors get the change.', 'performant-script-manager' ), 'success' );
 		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		if ( isset( $_GET['perfsm_imported'] ) && preg_match( '/^(\d+),(\d+)$/', sanitize_text_field( wp_unslash( $_GET['perfsm_imported'] ) ), $m ) ) {
+			/* translators: 1: rules added, 2: rules skipped */
+			self::notice( sprintf( __( '%1$d added, %2$d skipped. Imported rules are in test mode: only you see them until you publish.', 'performant-script-manager' ), $m[1], $m[2] ), 'success' );
+		}
 		echo '<div id="perfsm-error" class="notice notice-error inline" hidden><p></p></div>';
 		self::safe_mode();
 		self::status( $rules );
 		self::open_page();
 		Tables::rules( $rules );
+		self::move_rules( $rules );
 		Tables::log( $lines );
 		self::settings_form();
 		self::diagnostics( $rules, $lines );
@@ -229,6 +236,26 @@ final class Screen {
 		echo '<p><label class="screen-reader-text" for="perfsm-url">' . esc_html__( 'Page address', 'performant-script-manager' ) . '</label>';
 		echo '<input type="text" id="perfsm-url" class="regular-text" placeholder="' . esc_attr( home_url( '/' ) ) . '"> ';
 		echo '<button type="button" class="button" id="perfsm-open">' . esc_html__( 'Open', 'performant-script-manager' ) . '</button></p>';
+	}
+
+	/**
+	 * Export and import: the file is read in the browser and sent through the REST routes.
+	 *
+	 * @param Rule[] $rules Rules.
+	 */
+	private static function move_rules( array $rules ): void {
+		echo '<h2>' . esc_html__( 'Move rules', 'performant-script-manager' ) . '</h2><p>';
+		printf(
+			'<button type="button" class="button" id="perfsm-export"%s>%s</button>',
+			$rules ? '' : ' disabled',
+			esc_html__( 'Export rules', 'performant-script-manager' )
+		);
+		if ( ! $rules ) {
+			echo ' ' . esc_html__( 'There are no rules to export yet.', 'performant-script-manager' );
+		}
+		echo '</p><p><label for="perfsm-import-file">' . esc_html__( 'Import rules', 'performant-script-manager' ) . '</label> ';
+		echo '<input type="file" id="perfsm-import-file" accept=".json,application/json"> ';
+		echo '<button type="button" class="button" id="perfsm-import">' . esc_html__( 'Import', 'performant-script-manager' ) . '</button></p>';
 	}
 
 	/**

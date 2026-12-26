@@ -14,6 +14,8 @@ use Performant\ScriptManager\Rules\Pattern;
 use Performant\ScriptManager\Rules\Rule;
 use Performant\ScriptManager\Rules\State;
 use Performant\ScriptManager\Rules\Store;
+use Performant\ScriptManager\Transfer\Exporter;
+use Performant\ScriptManager\Transfer\Importer;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -39,6 +41,8 @@ final class Routes {
 			'/undo/(?P<log_id>\d+)'      => array( 'POST', 'undo' ),
 			'/safe'                      => array( 'POST', 'safe' ),
 			'/inspect'                   => array( 'GET', 'inspect' ),
+			'/export'                    => array( 'GET', 'export' ),
+			'/import'                    => array( 'POST', 'import' ),
 		);
 		foreach ( $routes as $route => [ $method, $callback ] ) {
 			register_rest_route(
@@ -205,6 +209,45 @@ final class Routes {
 		}
 
 		return new WP_REST_Response( array( 'url' => Collector::inspect_url( $url ) ), 200 );
+	}
+
+	/**
+	 * GET /export: the rules file and the name to save it under.
+	 */
+	public static function export(): WP_REST_Response {
+		return new WP_REST_Response(
+			array(
+				'filename' => Exporter::filename(),
+				'file'     => Exporter::build(),
+			),
+			200
+		);
+	}
+
+	/**
+	 * POST /import {content}: the file's text; the Importer's errors pass through as they are.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function import( WP_REST_Request $request ) {
+		$content = $request->get_param( 'content' );
+		if ( ! is_string( $content ) ) {
+			return self::invalid( __( 'Send the text of the rules file as "content".', 'performant-script-manager' ) );
+		}
+		$result = Importer::import( $content );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'added'   => $result['added'],
+				'skipped' => $result['skipped'],
+				'message' => $result['message'],
+			),
+			200
+		);
 	}
 
 	/**

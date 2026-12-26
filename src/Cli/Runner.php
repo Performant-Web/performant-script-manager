@@ -12,6 +12,8 @@ use Performant\ScriptManager\Log\Changes;
 use Performant\ScriptManager\Rules\Rule;
 use Performant\ScriptManager\Rules\State;
 use Performant\ScriptManager\Rules\Store;
+use Performant\ScriptManager\Transfer\Exporter;
+use Performant\ScriptManager\Transfer\Importer;
 use WP_Error;
 
 /**
@@ -101,6 +103,46 @@ final class Runner {
 		Changes::record( 'safe', null, null, $mode );
 
 		return true;
+	}
+
+	/**
+	 * The rules file as JSON, or written to a file that does not exist yet.
+	 *
+	 * @param string|null $file Path to write, or null to return the JSON.
+	 * @return string|WP_Error The JSON when no file is given, else the path written.
+	 */
+	public static function export( ?string $file = null ) {
+		$json = Exporter::json();
+		if ( null === $file ) {
+			return $json;
+		}
+		if ( file_exists( $file ) ) {
+			/* translators: %s: file path */
+			return new WP_Error( 'perfsm_file_exists', sprintf( __( 'File exists: %s.', 'performant-script-manager' ), $file ) );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- A CLI path the owner chose; the WP_Filesystem API is for the web.
+		if ( false === @file_put_contents( $file, $json . "\n", LOCK_EX ) ) {
+			/* translators: %s: file path */
+			return new WP_Error( 'perfsm_file_unwritable', sprintf( __( 'Could not write %s.', 'performant-script-manager' ), $file ) );
+		}
+
+		return $file;
+	}
+
+	/**
+	 * Import a rules file.
+	 *
+	 * @param string $file Path to read.
+	 * @return array{added: int, skipped: int, ids: int[], message: string}|WP_Error
+	 */
+	public static function import( string $file ) {
+		$json = is_file( $file ) && is_readable( $file ) ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local CLI path.
+		if ( false === $json ) {
+			/* translators: %s: file path */
+			return new WP_Error( 'perfsm_file_unreadable', sprintf( __( 'Could not read %s.', 'performant-script-manager' ), $file ) );
+		}
+
+		return Importer::import( $json );
 	}
 
 	/**

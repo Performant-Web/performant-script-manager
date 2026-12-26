@@ -366,4 +366,48 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( 0, Store::count() );
 	}
+
+	public function test_export_answers_with_a_name_and_the_file() {
+		$this->save_two();
+		$response = $this->call( 'GET', '/export' );
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertMatchesRegularExpression( '/^script-manager-rules-\d{4}-\d{2}-\d{2}\.json$/', $data['filename'] );
+		$this->assertSame( 1, $data['file']['version'] );
+		$this->assertCount( 2, $data['file']['rules'] );
+	}
+
+	public function test_import_adds_a_valid_file_and_refuses_bad_ones() {
+		$this->save_two();
+		$file = $this->call( 'GET', '/export' )->get_data()['file'];
+		foreach ( Store::all() as $rule ) {
+			Store::delete( $rule->id );
+		}
+
+		$ok = $this->call( 'POST', '/import', array( 'content' => wp_json_encode( $file ) ) );
+		$this->assertSame( 200, $ok->get_status() );
+		$this->assertSame( 2, $ok->get_data()['added'] );
+		$this->assertSame( 2, Store::count() );
+
+		$bad = $this->call( 'POST', '/import', array( 'content' => '{' ) );
+		$this->assertSame( 400, $bad->get_status() );
+		$this->assertSame( 'perfsm_import_invalid', $bad->get_data()['code'] );
+
+		$none = $this->call( 'POST', '/import', array() );
+		$this->assertSame( 400, $none->get_status() );
+	}
+
+	public function test_export_and_import_refuse_a_subscriber_and_save_nothing() {
+		$this->save_two();
+		$file = wp_json_encode( $this->call( 'GET', '/export' )->get_data()['file'] );
+		foreach ( Store::all() as $rule ) {
+			Store::delete( $rule->id );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->assertSame( 403, $this->call( 'GET', '/export' )->get_status() );
+		$this->assertSame( 403, $this->call( 'POST', '/import', array( 'content' => $file ) )->get_status() );
+		$this->assertSame( 0, Store::count() );
+	}
 }
