@@ -151,7 +151,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_regex_rule_shows_its_length_and_every_line_ends_with_the_device() {
-		$regex = $this->rule(
+		$this->rule(
 			'r-js',
 			array(
 				'type'  => 'regex',
@@ -160,16 +160,33 @@ class DiagnosticsTest extends WP_UnitTestCase {
 			'test'
 		);
 		$this->rule( 'p-js', $this->page( '/a' ), 'test' );
+		Store::add(
+			Rule::from_array(
+				array(
+					'handle'  => 'm-js',
+					'kind'    => 'script',
+					'scope'   => $this->page( '/m' ),
+					'state'   => 'test',
+					'owner'   => array( 'type' => 'unknown' ),
+					'user_id' => $this->admin,
+					'changed' => time(),
+					'device'  => 'mobile',
+				)
+			)
+		);
 
 		$text = $this->text();
 
+		$this->assertStringContainsString( 'regex 1,', $text );
 		$this->assertStringContainsString( 'regex (19 chars)', $text );
 		$this->assertStringNotContainsString( '/shop/abcd', $text );
+		$devices = array();
 		foreach ( explode( "\n", $text ) as $line ) {
 			if ( preg_match( '/^#\d+ /', $line ) ) {
-				$this->assertStringEndsWith( ' | all', $line );
+				$devices[] = substr( $line, (int) strrpos( $line, '| ' ) + 2 );
 			}
 		}
-		$this->assertGreaterThan( 0, $regex );
+		sort( $devices );
+		$this->assertSame( array( 'all', 'all', 'mobile' ), $devices );
 	}
 }
