@@ -64,7 +64,7 @@ final class Applier {
 	/**
 	 * What happened to each matched rule on this request.
 	 *
-	 * @return array<int, array{status: string, detail: string[]}> Keyed by rule id.
+	 * @return array<int, array{status: string, detail: string[], device?: string, handles?: array<string, string>}> Keyed by rule id.
 	 */
 	public static function outcomes(): array {
 		return self::$outcomes;

@@ -82,6 +82,7 @@ final class Panel {
 		$plain   = self::plain_url();
 		$data    = array(
 			'items'        => Collector::items(),
+			'rules'        => Collector::rule_outcomes(),
 			'context'      => $context,
 			'note'         => Collector::hand_printed_note(),
 			'closeUrl'     => $plain,

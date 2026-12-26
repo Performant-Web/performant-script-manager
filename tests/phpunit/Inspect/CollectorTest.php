@@ -8,6 +8,8 @@
 namespace Performant\ScriptManager\Tests\Inspect;
 
 use Performant\ScriptManager\Inspect\Collector;
+use Performant\ScriptManager\Rules\Rule;
+use Performant\ScriptManager\Rules\Store;
 use Performant\ScriptManager\Tests\Lab\ApplierCase;
 use Performant\ScriptManager\Tests\Lab\FrontRequest;
 use Performant\ScriptManager\Tests\Lab\QueryCounter;
@@ -75,6 +77,84 @@ class CollectorTest extends ApplierCase {
 		$items = $this->inspect();
 
 		$this->assertSame( 'applied', $items['style:fx-style']['rule']['status'] );
+	}
+
+	/**
+	 * Save a rule with a given handle, scope and device.
+	 *
+	 * @param string               $handle Handle or pattern.
+	 * @param array<string, mixed> $scope  Scope.
+	 * @param string               $device Device.
+	 */
+	private function add_custom_rule( string $handle, array $scope, string $device = 'all' ): void {
+		Store::add(
+			Rule::from_array(
+				array(
+					'handle' => $handle,
+					'kind'   => 'script',
+					'scope'  => $scope,
+					'state'  => 'live',
+					'owner'  => array( 'type' => 'unknown' ),
+					'device' => $device,
+				)
+			)
+		);
+	}
+
+	public function test_a_handle_pattern_rule_shows_on_each_matched_item() {
+		$scope = array(
+			'type'    => 'pattern',
+			'pattern' => '*',
+		);
+		$this->add_custom_rule( 'fx-*', $scope );
+		$items = $this->inspect();
+
+		$this->assertSame( 'applied', $items['script:fx-a']['rule']['status'] );
+		$this->assertSame( 'applied', $items['script:fx-b']['rule']['status'] );
+		$this->assertSame( array(), Collector::rule_outcomes() );
+	}
+
+	public function test_a_failing_expression_is_listed_once_in_rules() {
+		$scope = array(
+			'type'  => 'regex',
+			'regex' => '^(?:/|/)*(?:/|/)*(?:/|/)*(?:/|/)*(?:/|/)*(?!)',
+		);
+		$this->add_custom_rule( 'fx-a', $scope );
+		// Makes PCRE give up on any real match, as a runaway expression would.
+		$limit = ini_get( 'pcre.backtrack_limit' );
+		ini_set( 'pcre.jit', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
+		ini_set( 'pcre.backtrack_limit', '20' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
+		$this->inspect();
+		ini_set( 'pcre.jit', '1' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
+		ini_set( 'pcre.backtrack_limit', (string) $limit ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
+		$list = Collector::rule_outcomes();
+
+		$this->assertCount( 1, $list );
+		$this->assertSame( 'pattern_error', $list[0]['status'] );
+	}
+
+	public function test_a_pattern_matching_nothing_is_listed_in_rules() {
+		$scope = array(
+			'type' => 'page',
+			'path' => '/',
+		);
+		$this->add_custom_rule( 'nomatch-*', $scope );
+		$this->inspect();
+		$list = Collector::rule_outcomes();
+
+		$this->assertCount( 1, $list );
+		$this->assertSame( 'no_handle_matched', $list[0]['status'] );
+	}
+
+	public function test_a_mobile_rule_on_desktop_shows_other_device_on_its_item() {
+		$scope = array(
+			'type' => 'page',
+			'path' => '/',
+		);
+		$this->add_custom_rule( 'fx-a', $scope, 'mobile' );
+		$items = $this->inspect();
+
+		$this->assertSame( 'other_device', $items['script:fx-a']['rule']['status'] );
 	}
 
 	public function test_not_inspect_for_visitor_editor_or_wrong_nonce() {

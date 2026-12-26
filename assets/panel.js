@@ -29,6 +29,12 @@
 				return __( 'Not applied: this handle is not registered', 'performant-script-manager' );
 			case 'protected':
 				return __( 'Not applied: always kept', 'performant-script-manager' );
+			case 'other_device':
+				return __( 'Not applied: other device', 'performant-script-manager' );
+			case 'pattern_error':
+				return sprintf( __( 'Not applied: the expression failed on this page (%s)', 'performant-script-manager' ), detail );
+			case 'no_handle_matched':
+				return __( 'No handle matched on this page', 'performant-script-manager' );
 		}
 		return '';
 	}
@@ -40,6 +46,7 @@
 	var offButton;
 	var area;
 	var statusLine;
+	var handleRule = null; // { pattern, kind } while the "handle starts with" control is open.
 
 	function key( item ) {
 		return item.kind + ':' + item.handle;
@@ -126,15 +133,80 @@
 	// Pairs of [dependent, needed] where the dependent stays on the page.
 	function pairs() {
 		var out = [];
-		tickedItems().forEach( function ( item ) {
+		var chosen = chosenItems();
+		var chosenKeys = {};
+		chosen.forEach( function ( item ) {
+			chosenKeys[ key( item ) ] = true;
+		} );
+		chosen.forEach( function ( item ) {
 			item.needed_by.forEach( function ( dependent ) {
-				var other = byKey[ item.kind + ':' + dependent ];
-				if ( ! ( other && ticked[ key( other ) ] ) ) {
+				if ( ! chosenKeys[ item.kind + ':' + dependent ] ) {
 					out.push( [ dependent, item.handle ] );
 				}
 			} );
 		} );
 		return out;
+	}
+
+	// Same meaning as Rules\Pattern: * is any run of characters, the rest is literal and case-sensitive.
+	function withStar( text ) {
+		var typed = text.trim();
+		return -1 === typed.indexOf( '*' ) ? typed + '*' : typed;
+	}
+
+	function globMatches( pattern, handle ) {
+		var parts = pattern.split( '*' ).map( function ( part ) {
+			return part.replace( /[.*+?^${}()|[\]\\\/-]/g, '\\$&' );
+		} );
+		return new RegExp( '^' + parts.join( '[\\s\\S]*' ) + '$' ).test( handle );
+	}
+
+	function handleMatches( typed, kind ) {
+		if ( '' === typed.trim() ) {
+			return [];
+		}
+		var pattern = withStar( typed );
+		return data.items.filter( function ( item ) {
+			return item.kind === kind && globMatches( pattern, item.handle );
+		} );
+	}
+
+	// The shared owner of the matches, or unknown when they differ or none match.
+	function sharedOwner( matches ) {
+		var first = matches.length ? matches[ 0 ].owner : null;
+		var same = first && matches.every( function ( m ) {
+			return m.owner.type === first.type && m.owner.slug === first.slug;
+		} );
+		return same ? first : { type: 'unknown' };
+	}
+
+	function chosenItems() {
+		return handleRule ? handleMatches( handleRule.pattern, handleRule.kind ) : tickedItems();
+	}
+
+	function handleControl() {
+		var box = el( 'div', '', { class: 'perfsm-handle' } );
+		var field = el( 'input', '', { type: 'text', id: 'perfsm-handle-text' } );
+		var kind = el( 'select', '', { id: 'perfsm-handle-kind' } );
+		kind.appendChild( el( 'option', __( 'Scripts', 'performant-script-manager' ), { value: 'script' } ) );
+		kind.appendChild( el( 'option', __( 'Styles', 'performant-script-manager' ), { value: 'style' } ) );
+		var preview = el( 'p', '', { 'aria-live': 'polite', class: 'perfsm-preview' } );
+		var fieldLabel = el( 'label', __( 'Handle starts with', 'performant-script-manager' ) + ' ', { for: 'perfsm-handle-text' } );
+		var kindLabel = el( 'label', __( 'Kind', 'performant-script-manager' ) + ' ', { for: 'perfsm-handle-kind' } );
+		var refresh = function () {
+			handleRule = { pattern: field.value, kind: kind.value };
+			var found = handleMatches( field.value, kind.value );
+			preview.textContent = found.length
+				? sprintf( __( 'Matches now: %s', 'performant-script-manager' ), found.map( function ( m ) { return m.handle; } ).join( ', ' ) )
+				: __( 'No handle on this page matches yet', 'performant-script-manager' );
+		};
+		field.addEventListener( 'input', refresh );
+		kind.addEventListener( 'change', refresh );
+		[ fieldLabel, field, kindLabel, kind, preview ].forEach( function ( node ) {
+			box.appendChild( node );
+		} );
+		refresh();
+		return box;
 	}
 
 	function whereForm() {
@@ -147,6 +219,7 @@
 			[ 'page', sprintf( __( 'This page (%s)', 'performant-script-manager' ), data.path ), null ],
 			[ 'pattern', __( 'Pages matching', 'performant-script-manager' ), el( 'input', '', { type: 'text', value: segment ? '/' + segment + '/*' : '*', 'aria-label': __( 'Pattern', 'performant-script-manager' ) } ) ],
 			[ 'post_type', __( 'Every', 'performant-script-manager' ), el( 'select', '', { 'aria-label': __( 'Post type', 'performant-script-manager' ) } ) ],
+			[ 'regex', __( 'A URL matching a regular expression', 'performant-script-manager' ), el( 'input', '', { type: 'text', maxlength: '200', placeholder: '^/(en|fr)/shop/', 'aria-label': __( 'Regular expression', 'performant-script-manager' ) } ) ],
 			[ 'except', __( 'Everywhere except', 'performant-script-manager' ), el( 'textarea', data.path, { rows: 3, 'aria-label': __( 'Pages to keep, one per line', 'performant-script-manager' ) } ) ],
 		];
 		data.postTypes.forEach( function ( type ) {
@@ -165,12 +238,25 @@
 			if ( choice[ 2 ] ) {
 				line.appendChild( choice[ 2 ] );
 			}
+			if ( 'regex' === choice[ 0 ] ) {
+				line.appendChild( el( 'small', ' ' + __( 'Tested against the page path only, without the query string. Write ^ to match from the start.', 'performant-script-manager' ) ) );
+			}
 			if ( 'pattern' === choice[ 0 ] ) {
 				line.appendChild( el( 'small', ' ' + __( '* matches anything', 'performant-script-manager' ) ) );
 			}
 			legend.appendChild( line );
 		} );
 		form.appendChild( legend );
+		var devices = el( 'fieldset' );
+		devices.appendChild( el( 'legend', __( 'Devices', 'performant-script-manager' ) ) );
+		[ [ 'all', __( 'All', 'performant-script-manager' ) ], [ 'mobile', __( 'Phones and tablets only', 'performant-script-manager' ) ], [ 'other', __( 'Other devices only', 'performant-script-manager' ) ] ].forEach( function ( d ) {
+			var label = el( 'label', d[ 1 ] + ' ' );
+			var radio = el( 'input', '', { type: 'radio', name: 'perfsm-device', value: d[ 0 ] } );
+			radio.checked = 'all' === d[ 0 ];
+			label.insertBefore( radio, label.firstChild );
+			devices.appendChild( el( 'div' ) ).appendChild( label );
+		} );
+		form.appendChild( devices );
 		form.appendChild( el( 'button', __( 'Save', 'performant-script-manager' ), { type: 'submit' } ) );
 		form.addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
@@ -180,20 +266,22 @@
 				scope.path = data.path;
 			} else if ( 'pattern' === type ) {
 				scope.pattern = fields.pattern.value.trim();
+			} else if ( 'regex' === type ) {
+				scope.regex = fields.regex.value;
 			} else if ( 'post_type' === type ) {
 				scope.post_type = fields.post_type.value;
 			} else {
 				scope.paths = fields.except.value.split( '\n' ).map( function ( l ) { return l.trim(); } ).filter( Boolean );
 			}
-			check( scope );
+			check( scope, form.querySelector( 'input[name=perfsm-device]:checked' ).value );
 		} );
 		return form;
 	}
 
-	function check( scope ) {
+	function check( scope, device ) {
 		var list = pairs();
 		if ( ! list.length ) {
-			save( scope, '' );
+			save( scope, device, '' );
 			return;
 		}
 		var box = el( 'div', '', { role: 'alertdialog', 'aria-label': __( 'Other scripts need these', 'performant-script-manager' ), class: 'perfsm-warning' } );
@@ -205,7 +293,7 @@
 			box.remove();
 		};
 		[
-			[ __( 'Switch these off too', 'performant-script-manager' ), function () {
+			handleRule ? null : [ __( 'Switch these off too', 'performant-script-manager' ), function () {
 				Object.keys( byKey ).forEach( function ( k ) {
 					if ( -1 !== dependents.indexOf( byKey[ k ].handle ) && boxes[ k ] ) {
 						boxes[ k ].checked = true;
@@ -217,10 +305,10 @@
 			} ],
 			[ __( 'Save anyway', 'performant-script-manager' ), function () {
 				close();
-				save( scope, sprintf( __( 'needed by %s', 'performant-script-manager' ), dependents.join( ', ' ) ) );
+				save( scope, device, sprintf( __( 'needed by %s', 'performant-script-manager' ), dependents.join( ', ' ) ) );
 			} ],
 			[ __( 'Cancel', 'performant-script-manager' ), close ],
-		].forEach( function ( b ) {
+		].filter( Boolean ).forEach( function ( b ) {
 			var button = el( 'button', b[ 0 ], { type: 'button' } );
 			button.addEventListener( 'click', b[ 1 ] );
 			box.appendChild( button );
@@ -228,15 +316,27 @@
 		area.appendChild( box );
 	}
 
-	function save( scope, note ) {
-		var body = {
-			scope: scope,
-			note: note,
-			items: tickedItems().map( function ( i ) { return { handle: i.handle, kind: i.kind, owner: i.owner }; } ),
-		};
+	function saveItems() {
+		if ( handleRule ) {
+			var matches = handleMatches( handleRule.pattern, handleRule.kind );
+			return [ { handle: withStar( handleRule.pattern ), kind: handleRule.kind, owner: sharedOwner( matches ) } ];
+		}
+		return tickedItems().map( function ( i ) { return { handle: i.handle, kind: i.kind, owner: i.owner }; } );
+	}
+
+	function save( scope, device, note ) {
+		var body = { scope: scope, note: note, device: device, items: saveItems() };
 		post( '/rules', body ).then( function () {
-			wp.a11y.speak( __( 'Saved in test mode. Only you see the change.', 'performant-script-manager' ) );
-			reload();
+			var saved = __( 'Saved in test mode. Only you see the change.', 'performant-script-manager' );
+			wp.a11y.speak( saved );
+			if ( 'all' === device ) {
+				reload();
+				return;
+			}
+			var cache = __( 'Page caches that do not vary by device may serve one version to everyone. Set your page cache to keep a separate copy for phones.', 'performant-script-manager' );
+			setStatus( saved + ' ' + cache );
+			wp.a11y.speak( cache );
+			window.setTimeout( reload, 4000 );
 		}, showError );
 	}
 
@@ -275,25 +375,52 @@
 		area = el( 'div', '', { class: 'perfsm-area' } );
 		statusLine = el( 'p', '', { role: 'status', class: 'perfsm-status' } );
 		offButton.addEventListener( 'click', function () {
+			handleRule = null;
 			area.textContent = '';
 			area.appendChild( whereForm() );
 		} );
+		var handleButton = el( 'button', __( 'All items whose handle starts with…', 'performant-script-manager' ), { type: 'button' } );
+		handleButton.addEventListener( 'click', function () {
+			area.textContent = '';
+			area.appendChild( handleControl() );
+			area.appendChild( whereForm() );
+		} );
 		panel.appendChild( offButton );
+		panel.appendChild( handleButton );
 		panel.appendChild( area );
 		panel.appendChild( statusLine );
+
+		if ( data.rules && data.rules.length ) {
+			var unlisted = el( 'ul', '', { class: 'perfsm-rules' } );
+			data.rules.forEach( function ( rule ) {
+				unlisted.appendChild( el( 'li', rule.handle + ' · ' + ruleWords( rule ) ) );
+			} );
+			panel.appendChild( unlisted );
+		}
 
 		var groups = [];
 		var lists = {};
 		printed.forEach( function ( item ) {
-			var key = item.owner.type + ':' + item.owner.slug;
-			if ( ! lists[ key ] ) {
-				lists[ key ] = el( 'ul' );
-				groups.push( [ item.owner.name, lists[ key ] ] );
+			var groupKey = item.owner.type + ':' + item.owner.slug;
+			if ( ! lists[ groupKey ] ) {
+				lists[ groupKey ] = el( 'ul' );
+				lists[ groupKey ].group = [ item.owner.name, lists[ groupKey ], [] ];
+				groups.push( lists[ groupKey ].group );
 			}
-			lists[ key ].appendChild( row( item ) );
+			lists[ groupKey ].appendChild( row( item ) );
+			lists[ groupKey ].group[ 2 ].push( item );
 		} );
 		groups.forEach( function ( group ) {
 			panel.appendChild( el( 'h3', group[ 0 ] ) );
+			var all = el( 'button', __( 'Select all from this owner', 'performant-script-manager' ), { type: 'button' } );
+			all.addEventListener( 'click', function () {
+				group[ 2 ].filter( selectable ).forEach( function ( item ) {
+					ticked[ key( item ) ] = true;
+					boxes[ key( item ) ].checked = true;
+				} );
+				update();
+			} );
+			panel.appendChild( all );
 			panel.appendChild( group[ 1 ] );
 		} );
 		panel.appendChild( el( 'p', data.note, { class: 'perfsm-meta' } ) );
