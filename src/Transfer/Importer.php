@@ -146,6 +146,10 @@ final class Importer {
 		foreach ( $rules as $rule ) {
 			$id = Store::add( $rule );
 			if ( is_wp_error( $id ) ) {
+				// Nothing is saved unless every rule passes: take back the ones already added, which have no log line yet.
+				foreach ( $ids as $added ) {
+					Store::delete( $added );
+				}
 				return $id;
 			}
 			$ids[]   = $id;
@@ -157,7 +161,7 @@ final class Importer {
 		}
 		/* translators: 1: rules added, 2: rules skipped as duplicates */
 		$message = sprintf( __( '%1$d added, %2$d skipped', 'performant-script-manager' ), count( $ids ), $skipped );
-		Changes::record_batch( 'import', $items, $message );
+		Changes::record_batch( 'import', $items, $message, $skipped );
 
 		return array(
 			'added'   => count( $ids ),
