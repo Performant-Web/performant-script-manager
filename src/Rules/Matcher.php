@@ -15,6 +15,7 @@ namespace Performant\ScriptManager\Rules;
  * - pattern:   array{ type: 'pattern', pattern: string } where '*' is any run of characters
  * - post_type: array{ type: 'post_type', post_type: string }
  * - except:    array{ type: 'except', paths: string[] }
+ * - regex:     array{ type: 'regex', regex: string } (see Pattern)
  */
 final class Matcher {
 
@@ -57,9 +58,22 @@ final class Matcher {
 			'page'      => self::normalise( (string) ( $scope['path'] ?? '' ) ) === $path,
 			'pattern'   => self::matches_pattern( self::normalise( (string) ( $scope['pattern'] ?? '' ) ), $path ),
 			'post_type' => null !== $post_type && ( $scope['post_type'] ?? null ) === $post_type,
+			'regex'     => self::matches_regex( (string) ( $scope['regex'] ?? '' ), $path ),
 			'except'    => ! self::is_listed( $path, (array) ( $scope['paths'] ?? array() ) ),
 			default     => false,
 		};
+	}
+
+	/**
+	 * A regular expression that errors at match time does not match (SPEC F12).
+	 *
+	 * @param string $expr Expression.
+	 * @param string $path Normalised request path.
+	 */
+	private static function matches_regex( string $expr, string $path ): bool {
+		$result = Pattern::matches_regex( $expr, $path );
+
+		return true === $result;
 	}
 
 	/**

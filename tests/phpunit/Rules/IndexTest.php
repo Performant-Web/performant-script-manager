@@ -140,4 +140,32 @@ class IndexTest extends WP_UnitTestCase {
 		wp_load_alloptions();
 		$this->assertSame( 0, QueryCounter::during( static fn() => Index::read() ) );
 	}
+
+	public function test_regex_rule_files_under_star_and_stays_small() {
+		$rules = array();
+		for ( $i = 0; $i < 150; $i++ ) {
+			$rules[] = $i < 20
+				? $this->rule(
+					array(
+						'type'  => 'regex',
+						'regex' => '^/' . str_repeat( 'a', 150 ) . $i,
+					)
+				)
+				: $this->page( '/page-' . $i . '/' );
+		}
+		Index::rebuild( $rules );
+		$this->assertLessThan( 2048, strlen( maybe_serialize( get_option( Index::OPTION ) ) ) );
+
+		Index::rebuild(
+			array(
+				$this->rule(
+					array(
+						'type'  => 'regex',
+						'regex' => '^/x',
+					)
+				),
+			)
+		);
+		$this->assertStringStartsWith( '*=', Index::read()['keys'] );
+	}
 }

@@ -31,6 +31,13 @@ final class Applier {
 	private static ?array $matched = null;
 
 	/**
+	 * Rules whose regular expression failed at match time on this request.
+	 *
+	 * @var array<int, array{rule: Rule, detail: string}>
+	 */
+	private static array $errored = array();
+
+	/**
 	 * Add the hooks when there is something to do. Safe mode or an empty index adds nothing.
 	 */
 	public static function boot(): void {
@@ -47,6 +54,8 @@ final class Applier {
 	public static function reset(): void {
 		self::$outcomes = array();
 		self::$matched  = null;
+		self::$errored  = array();
+		Pattern::reset();
 		remove_action( 'wp_enqueue_scripts', array( self::class, 'apply' ), PHP_INT_MAX );
 		remove_action( 'wp_print_footer_scripts', array( self::class, 'apply' ), 1 );
 	}
@@ -69,7 +78,7 @@ final class Applier {
 		}
 
 		$rules = self::matched_rules();
-		if ( array() === $rules ) {
+		if ( array() === $rules && array() === self::$errored ) {
 			return;
 		}
 
@@ -90,6 +99,10 @@ final class Applier {
 				continue;
 			}
 			self::$outcomes[ $rule->id ] = $outcome;
+		}
+
+		foreach ( self::$errored as $id => $failed ) {
+			self::$outcomes[ $id ] = self::result( 'pattern_error', array( $failed['detail'] ) );
 		}
 
 		if ( $final ) {
@@ -174,13 +187,36 @@ final class Applier {
 			return self::$matched;
 		}
 
-		foreach ( Store::all( false ) as $rule ) {
+		// Regular expressions last: the cheap scopes are tested first (SPEC §10).
+		$rules = Store::all( false );
+		usort( $rules, static fn( Rule $a, Rule $b ): int => ( 'regex' === $a->scope['type'] ) <=> ( 'regex' === $b->scope['type'] ) );
+		$found = array();
+		foreach ( $rules as $rule ) {
 			if ( Matcher::matches( $rule->scope, $path, $post_type ) && State::applies( $rule ) ) {
-				self::$matched[] = $rule;
+				$found[] = $rule;
+			} elseif ( 'regex' === $rule->scope['type'] ) {
+				self::note_error( $rule, $path );
 			}
 		}
+		self::$matched = $found;
 
-		return self::$matched;
+		return $found;
+	}
+
+	/**
+	 * Remember a rule whose expression failed, so its outcome can show it (SPEC §6.6).
+	 *
+	 * @param Rule   $rule The regex rule.
+	 * @param string $path Normalised request path.
+	 */
+	private static function note_error( Rule $rule, string $path ): void {
+		$error = Pattern::error_for( (string) $rule->scope['regex'], $path );
+		if ( null !== $error && State::applies( $rule ) ) {
+			self::$errored[ $rule->id ] = array(
+				'rule'   => $rule,
+				'detail' => $error->get_error_message(),
+			);
+		}
 	}
 
 	/**
