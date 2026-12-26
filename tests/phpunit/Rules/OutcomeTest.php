@@ -77,4 +77,38 @@ class OutcomeTest extends ApplierCase {
 
 		$this->assertSame( 2, $count );
 	}
+
+	private function add_regex_rule( string $regex ): int {
+		return \Performant\ScriptManager\Rules\Store::add(
+			\Performant\ScriptManager\Rules\Rule::from_array(
+				array(
+					'handle' => 'fx-style',
+					'kind'   => 'style',
+					'scope'  => array(
+						'type'  => 'regex',
+						'regex' => $regex,
+					),
+					'state'  => 'live',
+					'owner'  => array( 'type' => 'unknown' ),
+				)
+			)
+		);
+	}
+
+	public function test_regex_rule_applies() {
+		$id   = $this->add_regex_rule( '^/a' );
+		$page = $this->load( '/a' );
+
+		$this->assertSame( 'applied', $this->outcome( $id )['status'] );
+		$this->assertNotContains( 'fx-style', $page['styles'] );
+	}
+
+	public function test_regex_error_is_recorded_and_the_page_prints() {
+		$id   = $this->add_regex_rule( '(a+)+$' );
+		$page = $this->load( '/' . str_repeat( 'a', 40 ) . '!' );
+
+		$this->assertSame( 'pattern_error', $this->outcome( $id )['status'] );
+		$this->assertNotSame( array(), $this->outcome( $id )['detail'] );
+		$this->assertContains( 'fx-style', $page['styles'] );
+	}
 }

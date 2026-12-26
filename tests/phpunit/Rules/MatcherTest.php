@@ -399,4 +399,21 @@ class MatcherTest extends WP_UnitTestCase {
 			)
 		);
 	}
+
+	public function test_regex_scope() {
+		$scope = array(
+			'type'  => 'regex',
+			'regex' => '^/shop/',
+		);
+		$this->assertTrue( Matcher::matches( $scope, '/shop/x', null ) );
+		$this->assertFalse( Matcher::matches( $scope, '/blog', null ) );
+	}
+
+	public function test_regex_scope_with_a_match_time_error_does_not_match() {
+		$scope = array(
+			'type'  => 'regex',
+			'regex' => '(a+)+$',
+		);
+		$this->assertFalse( Matcher::matches( $scope, str_repeat( 'a', 40 ) . '!', null ) );
+	}
 }

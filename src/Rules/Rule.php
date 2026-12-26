@@ -28,7 +28,7 @@ final class Rule {
 	 * @param int                   $id      Zero until the store assigns one.
 	 * @param string                $handle  Asset handle.
 	 * @param string                $kind    script or style.
-	 * @param array<string, mixed>  $scope   One of the four scope shapes.
+	 * @param array<string, mixed>  $scope   One of the five scope shapes.
 	 * @param string                $state   test or live.
 	 * @param array<string, string> $owner   type, slug, name.
 	 * @param int                   $user_id Who last changed it.
@@ -145,6 +145,10 @@ final class Rule {
 				'type'    => $type,
 				'pattern' => self::clean_path( $scope['pattern'] ?? '' ),
 			),
+			'regex'     => array(
+				'type'  => $type,
+				'regex' => is_scalar( $scope['regex'] ?? null ) ? (string) preg_replace( '/[\x00-\x1F\x7F]/', '', (string) $scope['regex'] ) : '',
+			),
 			'post_type' => array(
 				'type'      => $type,
 				'post_type' => sanitize_key( (string) ( $scope['post_type'] ?? '' ) ),
@@ -167,7 +171,7 @@ final class Rule {
 	}
 
 	/**
-	 * Whether a cleaned scope is one of the four shapes, within the caps.
+	 * Whether a cleaned scope is one of the five shapes, within the caps.
 	 *
 	 * @param array<string, mixed> $scope A cleaned scope.
 	 */
@@ -177,6 +181,9 @@ final class Rule {
 				return self::valid_path( $scope['path'] ?? null );
 			case 'pattern':
 				return self::valid_path( $scope['pattern'] ?? null );
+			case 'regex':
+				$regex = $scope['regex'] ?? null;
+				return is_string( $regex ) && '' !== trim( $regex ) && strlen( $regex ) <= Pattern::MAX_REGEX;
 			case 'post_type':
 				$post_type = $scope['post_type'] ?? null;
 				return is_string( $post_type ) && '' !== $post_type && strlen( $post_type ) <= 20;

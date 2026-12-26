@@ -67,4 +67,23 @@ class BudgetTest extends ApplierCase {
 
 		$this->assertLessThanOrEqual( 1, $this->extra_queries( '/a' ) );
 	}
+
+	public function test_a_matching_regex_rule_adds_at_most_one_query() {
+		\Performant\ScriptManager\Rules\Store::add(
+			\Performant\ScriptManager\Rules\Rule::from_array(
+				array(
+					'handle' => 'fx-style',
+					'kind'   => 'style',
+					'scope'  => array(
+						'type'  => 'regex',
+						'regex' => '^/a',
+					),
+					'state'  => 'live',
+					'owner'  => array( 'type' => 'unknown' ),
+				)
+			)
+		);
+
+		$this->assertLessThanOrEqual( 1, $this->extra_queries( '/a' ) );
+	}
 }
