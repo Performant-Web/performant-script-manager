@@ -1,5 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { outboundLogger, outboundRequests, runDueCron } from '../utils/debug-log';
+import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { mainFlow, setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, no-outbound (QUALITY §3, SPEC §13 "No outside connections"): with
@@ -9,6 +10,19 @@ import { mainFlow, setPluginStatus } from '../utils/main-flow';
 // pre_http_request with its call stack. On the front end, the browser asks no other host with the
 // plugin active than it does with the plugin inactive.
 const OURS = 'plugins/performant-script-manager/';
+
+/** The v0.2 actions, through REST as the administrator: device, expression and pattern rules, export, import. */
+async function v02Actions( requestUtils: RequestUtils ): Promise< void > {
+	const route = '/performant-script-manager/v1';
+	const item = { handle: 'wp-embed', kind: 'script', owner: { type: 'wordpress' } };
+	const save = ( data: object ) => requestUtils.rest( { method: 'POST', path: `${ route }/rules`, data } );
+	await save( { items: [ item ], scope: { type: 'page', path: '/no-outbound-device/' }, device: 'mobile' } );
+	await save( { items: [ item ], scope: { type: 'regex', regex: '^/no-outbound-regex' } } );
+	await save( { items: [ { ...item, handle: 'wp-emb*' } ], scope: { type: 'page', path: '/no-outbound-pattern/' } } );
+	const exported = ( await requestUtils.rest( { path: `${ route }/export` } ) ) as { file: unknown };
+	const content = typeof exported.file === 'string' ? exported.file : JSON.stringify( exported.file );
+	await requestUtils.rest( { method: 'POST', path: `${ route }/import`, data: { content } } );
+}
 
 test.describe( 'Org pain suite: no outbound requests', () => {
 	test.describe.configure( { timeout: 300_000 } );
@@ -36,6 +50,7 @@ test.describe( 'Org pain suite: no outbound requests', () => {
 
 		await setPluginStatus( requestUtils, 'active' );
 		await mainFlow( { browser, page, admin, editor, requestUtils } );
+		await v02Actions( requestUtils );
 		runDueCron();
 
 		const requests = outboundRequests();

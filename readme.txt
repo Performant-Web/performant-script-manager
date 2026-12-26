@@ -20,6 +20,10 @@ Pages often load scripts and styles that they never use: a slider plugin's CSS o
 * **Undo in one click.** Every change is kept in a change log of the last 200 changes, with who made it and when. Undo reverses one of them.
 * **Safe mode.** If something breaks, turn safe mode on from Tools → Script Manager, or add a line to wp-config.php. No rule applies while it is on, and no rule is deleted.
 * **Compare.** "View this page without rules" loads the same page with every rule off for that one request, so you can compare the two.
+* **Device rules.** A rule can apply only to phones and tablets, or only to other devices. The device is read from the browser's User-Agent on each request and is never stored.
+* **Expression rules.** Instead of a page or a pattern with `*`, a rule can use a regular expression that is tested against the page's path. A bad expression never switches anything off.
+* **Handle patterns.** A rule can name a handle with `*`, such as `wc-*`, to switch off every script or style whose handle matches.
+* **Export and import.** Tools → Script Manager can save your rules to a file and read such a file on another site. Imported rules arrive in test mode.
 * **Command line.** Everything the screen does for rules, publishing, undo and safe mode is available through WP-CLI.
 
 What the plugin will not do: it only stops WordPress from loading a script or style. It never deregisters anything and never edits another plugin's files or options. Nothing applies until you save it. Test rules are seen only by administrators. Nothing runs for visitors except the check that decides whether a rule applies. Nothing is sent off your site.
@@ -74,6 +78,18 @@ A device rule uses the WordPress function `wp_is_mobile()`, which reads the brow
 
 A page cache serves one saved copy to everyone unless it keeps a separate copy for each device. If a rule applies to phones and tablets only (or to other devices only), set your cache plugin to keep a separate mobile cache, or visitors may get the copy made for the other kind of device. Check this in the settings of your caching plugin; the setting is named differently in each.
 
+= What may a URL expression contain? =
+
+Write it without delimiters or modifiers, up to 200 characters. It is tested against the page's path only (not the domain or the query string), in lower case. An expression that PCRE cannot finish switches nothing off, and the panel shows that it failed.
+
+= What does a handle pattern match? =
+
+`*` stands for any run of characters. A pattern needs at least 3 characters besides `*`, and it matches scripts or styles, one kind at a time. It never matches the handles the plugin always keeps loaded.
+
+= What is in an export file? =
+
+The file version and the rules only. It holds no user, no change log, no settings and no site address. A file you import arrives as test rules, so you can check it before you publish.
+
 == WP-CLI ==
 
 The `wp script-manager` commands do the same as the screen:
@@ -94,6 +110,13 @@ The change log keeps the user ID of the administrator who made each change, for 
 This plugin connects to no outside service and sends nothing off your site.
 
 == Changelog ==
+
+= 0.2.0 =
+* Device rules: apply a rule only to phones and tablets, or only to other devices.
+* Expression rules: a page scope written as a regular expression, tested against the path.
+* Handle patterns: a handle with `*` switches off every matching script or style.
+* Export and import: save the rules to a file and import them on another site as test rules, from the screen or with WP-CLI.
+* Nothing new is sent off your site.
 
 = 0.1.0 =
 * The panel: "Scripts on this page" in the admin bar lists the scripts and styles a page loaded, grouped by owner, with a link to the screen.
