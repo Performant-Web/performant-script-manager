@@ -14,9 +14,8 @@ use WP_Error;
  */
 final class Pattern {
 
-	public const MAX_REGEX     = 200;
-	public const BACKTRACK_CAP = 10000;
-	private const PROBE_PATHS  = array( '/', '/a', '/perfsm-probe/9z/' );
+	public const MAX_REGEX    = 200;
+	private const PROBE_PATHS = array( '/', '/a', '/perfsm-probe/9z/' );
 
 	/**
 	 * Results of this request, by expression: true, false or the error.
@@ -93,18 +92,15 @@ final class Pattern {
 	}
 
 	/**
-	 * Run one match with a lowered backtrack limit.
+	 * Run one match. PHP's pcre.backtrack_limit stops runaway backtracking (ini_set is not allowed in plugins).
 	 *
 	 * @param string $expr Expression.
 	 * @param string $path Path.
 	 * @return bool|WP_Error
 	 */
 	private static function run( string $expr, string $path ): bool|WP_Error {
-		$before = ini_get( 'pcre.backtrack_limit' );
-		ini_set( 'pcre.backtrack_limit', (string) self::BACKTRACK_CAP ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- Restored below.
 		$result = @preg_match( self::wrap( $expr ), $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The failure is returned as a WP_Error.
 		$error  = preg_last_error_msg();
-		ini_set( 'pcre.backtrack_limit', (string) $before ); // phpcs:ignore WordPress.PHP.IniSet.Risky, Squiz.PHP.DiscouragedFunctions.Discouraged -- Restores the owner's value.
 
 		if ( false === $result ) {
 			return new WP_Error( 'perfsm_pattern_error', $error );
