@@ -85,6 +85,31 @@ class PatternHandleTest extends ApplierCase {
 		$this->assertSame( 'applied', $out['handles']['wc-checkout'] );
 	}
 
+	public function test_a_dependent_dequeued_before_the_footer_clears_needed_by() {
+		add_action(
+			'wp_enqueue_scripts',
+			static function () {
+				wp_enqueue_script( 'fx-needs-cart', 'https://cdn.example.com/n.js', array( 'wc-cart' ), '1.0', true );
+			}
+		);
+		// Another rule takes the dependent off the queue after the first pass and before the footer pass.
+		add_action(
+			'wp_print_footer_scripts',
+			static function () {
+				wp_dequeue_script( 'fx-needs-cart' );
+			},
+			0
+		);
+		$id   = $this->add_rule( 'wc-*' );
+		$page = $this->load( '/a' );
+		$out  = Applier::outcomes()[ $id ];
+
+		$this->assertNotContains( 'fx-needs-cart', $page['scripts'] );
+		$this->assertSame( 'applied', $out['status'] );
+		$this->assertSame( array(), $out['detail'] );
+		$this->assertSame( 'applied', $out['handles']['wc-cart'] );
+	}
+
 	public function test_no_match() {
 		$id = $this->add_rule( 'zz-*' );
 		$this->load( '/a' );
