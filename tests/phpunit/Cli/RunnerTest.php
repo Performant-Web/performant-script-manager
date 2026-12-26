@@ -181,6 +181,26 @@ class RunnerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'all', 'mobile' ), array_column( Runner::rules(), 'device' ) );
 	}
 
+	public function test_rules_handle_is_the_raw_handle_in_every_locale(): void {
+		$this->add(
+			array(
+				'type'    => 'pattern',
+				'pattern' => '/blog/*',
+			),
+			'wc-*'
+		);
+		$this->add( $this->page( '/a' ), 'jquery' );
+
+		$expected = array( 'wc-*', 'jquery' );
+		$this->assertSame( $expected, array_column( Runner::rules(), 'handle' ) );
+
+		switch_to_locale( 'de_DE' );
+		$handles = array_column( Runner::rules(), 'handle' );
+		restore_previous_locale();
+
+		$this->assertSame( $expected, $handles );
+	}
+
 	private function read( string $path ): string {
 		return (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A temp file in a test.
 	}

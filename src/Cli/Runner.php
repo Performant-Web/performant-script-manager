@@ -33,7 +33,7 @@ final class Runner {
 		return array_map(
 			static fn( Rule $rule ): array => array(
 				'id'      => $rule->id,
-				'handle'  => Wording::item( $rule ),
+				'handle'  => $rule->handle, // The stored value, as v0.1 printed it; the wording is for people, not scripts.
 				'kind'    => $rule->kind,
 				'where'   => self::where( $rule->scope ),
 				'device'  => $rule->device,
