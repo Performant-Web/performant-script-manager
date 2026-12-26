@@ -8,6 +8,7 @@
 namespace Performant\ScriptManager\Tests\Rules;
 
 use Performant\ScriptManager\Rules\State;
+use Performant\ScriptManager\Rules\Store;
 use Performant\ScriptManager\Tests\Lab\ApplierCase;
 use Performant\ScriptManager\Tests\Lab\FrontRequest;
 use Performant\ScriptManager\Tests\Lab\QueryCounter;
@@ -66,6 +67,17 @@ class BudgetTest extends ApplierCase {
 		$this->add_rule( 'fx-style', 'style', '/a' );
 
 		$this->assertLessThanOrEqual( 1, $this->extra_queries( '/a' ) );
+	}
+
+	public function test_a_device_rule_adds_no_more_queries_than_an_all_rule() {
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148';
+
+		$id  = $this->add_rule( 'fx-style', 'style', '/a' );
+		$all = $this->extra_queries( '/a' );
+		Store::update( Store::get( $id )->with( array( 'device' => 'mobile' ) ) );
+
+		$this->assertLessThanOrEqual( $all, $this->extra_queries( '/a' ) );
+		unset( $_SERVER['HTTP_USER_AGENT'] );
 	}
 
 	public function test_a_matching_regex_rule_adds_at_most_one_query() {

@@ -19,7 +19,7 @@ final class Applier {
 	/**
 	 * Outcomes of this request, keyed by rule id.
 	 *
-	 * @var array<int, array{status: string, detail: string[], handles?: array<string, string>}>
+	 * @var array<int, array{status: string, detail: string[], device?: string, handles?: array<string, string>}>
 	 */
 	private static array $outcomes = array();
 
@@ -56,6 +56,7 @@ final class Applier {
 		self::$matched  = null;
 		self::$errored  = array();
 		Pattern::reset();
+		Device::reset();
 		remove_action( 'wp_enqueue_scripts', array( self::class, 'apply' ), PHP_INT_MAX );
 		remove_action( 'wp_print_footer_scripts', array( self::class, 'apply' ), 1 );
 	}
@@ -77,10 +78,13 @@ final class Applier {
 			return;
 		}
 
-		$rules = self::matched_rules();
-		if ( array() === $rules && array() === self::$errored ) {
+		$matched = self::matched_rules();
+		if ( array() === $matched && array() === self::$errored ) {
 			return;
 		}
+
+		// F11: the device is checked only after the page matched.
+		$rules = array_values( array_filter( $matched, static fn( Rule $rule ): bool => Device::matches( $rule->device ) ) );
 
 		$final = doing_action( 'wp_print_footer_scripts' );
 		$never = array_map( 'strval', (array) apply_filters( 'perfsm_never_dequeue', array( 'admin-bar', 'perfsm-panel' ) ) );
@@ -103,15 +107,21 @@ final class Applier {
 			if ( self::keeps_earlier( $rule->id, $outcome['status'] ) ) {
 				continue;
 			}
-			self::$outcomes[ $rule->id ] = $outcome;
+			self::$outcomes[ $rule->id ] = $outcome + array( 'device' => Device::current() );
+		}
+
+		foreach ( $matched as $rule ) {
+			if ( ! Device::matches( $rule->device ) ) {
+				self::$outcomes[ $rule->id ] = self::result( 'other_device' ) + array( 'device' => Device::current() );
+			}
 		}
 
 		foreach ( self::$errored as $id => $failed ) {
-			self::$outcomes[ $id ] = self::result( 'pattern_error', array( $failed['detail'] ) );
+			self::$outcomes[ $id ] = self::result( 'pattern_error', array( $failed['detail'] ) ) + array( 'device' => Device::current() );
 		}
 
 		if ( $final ) {
-			foreach ( $rules as $rule ) {
+			foreach ( $matched as $rule ) {
 				do_action( 'perfsm_rule_applied', $rule, self::$outcomes[ $rule->id ] );
 			}
 		}

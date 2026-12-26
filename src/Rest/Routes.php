@@ -250,7 +250,7 @@ final class Routes {
 	 */
 	private static function find_same( Rule $rule, array $rules ): ?Rule {
 		foreach ( $rules as $other ) {
-			if ( $other->handle === $rule->handle && $other->kind === $rule->kind && $other->scope === $rule->scope ) {
+			if ( $other->handle === $rule->handle && $other->kind === $rule->kind && $other->device === $rule->device && $other->scope === $rule->scope ) {
 				return $other;
 			}
 		}

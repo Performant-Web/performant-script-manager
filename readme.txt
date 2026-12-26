@@ -66,6 +66,14 @@ A later change to the same rule came after the one you are trying to undo. Undo 
 
 Yes. Rules apply at the enqueue stage, before the caching or combining plugin runs, and the plugin was tested with both of them combining files on the same site. No conflict was found.
 
+= What counts as a phone or tablet? =
+
+A device rule uses the WordPress function `wp_is_mobile()`, which reads the browser's User-Agent. Phones count as "Phones and tablets", and so do Android tablets, an iPad that sends a mobile User-Agent, and Kindle Silk. An iPad whose browser sends a desktop-class User-Agent (iPadOS 13 and later, which looks like a Mac) counts as "other devices". A request with no User-Agent also counts as "other devices". The device is read for each request and never stored.
+
+= Device rules and page caches =
+
+A page cache serves one saved copy to everyone unless it keeps a separate copy for each device. If a rule applies to phones and tablets only (or to other devices only), set your cache plugin to keep a separate mobile cache, or visitors may get the copy made for the other kind of device. Check this in the settings of your caching plugin; the setting is named differently in each.
+
 == WP-CLI ==
 
 The `wp script-manager` commands do the same as the screen:

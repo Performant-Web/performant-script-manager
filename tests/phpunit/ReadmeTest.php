@@ -36,6 +36,11 @@ class ReadmeTest extends WP_UnitTestCase {
 		return $text;
 	}
 
+	public function test_the_device_rule_faqs_exist() {
+		$this->assertStringContainsString( '= What counts as a phone or tablet? =', $this->readme() );
+		$this->assertStringContainsString( '= Device rules and page caches =', $this->readme() );
+	}
+
 	public function test_readme_is_released_not_in_development() {
 		$this->assertStringNotContainsString( 'in development and not yet released', $this->readme() );
 	}
