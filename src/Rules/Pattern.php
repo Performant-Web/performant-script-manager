@@ -130,7 +130,8 @@ final class Pattern {
 
 	/**
 	 * A pattern rule's outcome on this pass: one status for the rule and one per matched handle (F13).
-	 * A handle removed on an earlier pass keeps its earlier status.
+	 * A handle removed on an earlier pass is checked again against the current queue, so its
+	 * dependents are the ones still queued now (F3: the warning names what needs the asset).
 	 *
 	 * @param WP_Dependencies      $deps    The registry of the rule's kind.
 	 * @param string               $pattern The rule's handle pattern.
@@ -146,13 +147,11 @@ final class Pattern {
 			$earlier = $before['handles'][ $handle ] ?? '';
 			if ( in_array( $handle, $kept, true ) ) {
 				$handles[ $handle ] = 'protected';
-			} elseif ( isset( $removed[ $handle ] ) ) {
+			} elseif ( isset( $removed[ $handle ] ) || in_array( $earlier, array( 'applied', 'needed_by' ), true ) ) {
+				// Re-checked against the queue now: a dependent another rule took off since the first pass no longer counts.
 				$needed             = Dependencies::needed_by( $deps, $handle, $deps->queue );
 				$handles[ $handle ] = array() === $needed ? 'applied' : 'needed_by';
 				$detail             = array_merge( $detail, $needed );
-			} elseif ( in_array( $earlier, array( 'applied', 'needed_by' ), true ) ) {
-				$handles[ $handle ] = $earlier;
-				$detail             = array_merge( $detail, 'needed_by' === $earlier ? (array) $before['detail'] : array() );
 			} else {
 				$handles[ $handle ] = 'not_loaded';
 			}
