@@ -28,6 +28,7 @@ final class Diagnostics {
 	private const TYPES = array(
 		'page'      => 'page',
 		'pattern'   => 'pattern',
+		'regex'     => 'regex',
 		'post_type' => 'post type',
 		'except'    => 'except',
 	);
@@ -125,7 +126,20 @@ final class Diagnostics {
 			$owner .= ' (owner not active)';
 		}
 
-		return sprintf( '#%d %s %s | %s | %s | %s', $rule->id, $rule->handle, $rule->kind, Wording::where( $rule->scope ), $rule->state, $owner );
+		return sprintf( '#%d %s %s | %s | %s | %s | %s', $rule->id, $rule->handle, $rule->kind, self::where( $rule ), $rule->state, $owner, $rule->device );
+	}
+
+	/**
+	 * The scope for a support reply; an expression shows its length only, as it can hold a page address.
+	 *
+	 * @param Rule $rule The rule.
+	 */
+	private static function where( Rule $rule ): string {
+		if ( 'regex' === ( $rule->scope['type'] ?? '' ) ) {
+			return sprintf( 'regex (%d chars)', strlen( (string) $rule->scope['regex'] ) );
+		}
+
+		return Wording::where( $rule->scope );
 	}
 
 	/**

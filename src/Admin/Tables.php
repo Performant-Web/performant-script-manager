@@ -58,12 +58,12 @@ final class Tables {
 			'name' => $rule->owner['name'],
 		);
 		$active = Owner::is_active( $owner );
-		echo '<tr><td><code>' . esc_html( $rule->handle ) . '</code> (' . esc_html( $kind ) . ')</td>';
+		echo '<tr><td><code>' . esc_html( Wording::item( $rule ) ) . '</code> (' . esc_html( $kind ) . ')</td>';
 		echo '<td>' . esc_html( $rule->owner['name'] );
 		if ( ! $active ) {
 			echo ' <em>' . esc_html__( 'owner not active', 'performant-script-manager' ) . '</em>';
 		}
-		echo '</td><td>' . esc_html( Wording::where( $rule->scope ) ) . '</td>';
+		echo '</td><td>' . esc_html( Wording::where_and_device( $rule ) ) . '</td>';
 		echo '<td>' . esc_html( 'live' === $rule->state ? __( 'Published', 'performant-script-manager' ) : __( 'Test', 'performant-script-manager' ) ) . '</td>';
 		echo '<td>' . esc_html( Wording::when( $rule->changed ) . ', ' . Wording::who( $rule->user_id ) ) . '</td><td>';
 		if ( 'test' === $rule->state ) {

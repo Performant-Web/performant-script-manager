@@ -161,4 +161,23 @@ class RunnerTest extends WP_UnitTestCase {
 		$this->assertWPError( Runner::safe( 'maybe' ) );
 		$this->assertFalse( State::is_safe() );
 	}
+
+	public function test_rules_rows_include_the_device_and_a_v1_rule_shows_all(): void {
+		$this->add( $this->page( '/x' ), 'old' );
+		$id = Store::add(
+			Rule::from_array(
+				array(
+					'handle' => 'phone',
+					'kind'   => 'script',
+					'scope'  => $this->page( '/y' ),
+					'state'  => 'test',
+					'owner'  => array( 'type' => 'unknown' ),
+					'device' => 'mobile',
+				)
+			)
+		);
+		$this->assertIsInt( $id );
+
+		$this->assertSame( array( 'all', 'mobile' ), array_column( Runner::rules(), 'device' ) );
+	}
 }

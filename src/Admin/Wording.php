@@ -26,13 +26,50 @@ final class Wording {
 		if ( is_array( $rule ) ) {
 			$rule = Rule::from_array( $rule );
 
-			$text .= ': ' . $rule->handle . ' (' . self::where( $rule->scope ) . ')';
+			$text .= ': ' . self::item( $rule ) . ' (' . self::where_and_device( $rule ) . ')';
 		}
 		if ( '' !== (string) $line['note'] ) {
 			$text .= ' (' . $line['note'] . ')';
 		}
 
 		return $text;
+	}
+
+	/**
+	 * The handle, with the kind when it is a pattern.
+	 *
+	 * @param Rule $rule The rule.
+	 */
+	public static function item( Rule $rule ): string {
+		if ( ! $rule->is_pattern() ) {
+			return $rule->handle;
+		}
+		/* translators: 1: handle pattern, 2: script or style */
+		return sprintf( __( '%1$s (every %2$s whose handle matches)', 'performant-script-manager' ), $rule->handle, $rule->kind );
+	}
+
+	/**
+	 * The scope, plus the device when it is not all devices.
+	 *
+	 * @param Rule $rule The rule.
+	 */
+	public static function where_and_device( Rule $rule ): string {
+		$text = self::where( $rule->scope );
+
+		return 'all' === $rule->device ? $text : $text . ', ' . self::devices( $rule->device );
+	}
+
+	/**
+	 * A device choice in words.
+	 *
+	 * @param string $device all, mobile or other.
+	 */
+	public static function devices( string $device ): string {
+		return match ( $device ) {
+			'mobile' => __( 'Phones and tablets only', 'performant-script-manager' ),
+			'other'  => __( 'Other devices only', 'performant-script-manager' ),
+			default  => __( 'All devices', 'performant-script-manager' ),
+		};
 	}
 
 	/**
@@ -65,6 +102,9 @@ final class Wording {
 			case 'pattern':
 				/* translators: %s: path pattern */
 				return sprintf( __( 'Pages matching %s', 'performant-script-manager' ), $scope['pattern'] );
+			case 'regex':
+				/* translators: %s: regular expression */
+				return sprintf( __( 'Pages matching the expression %s', 'performant-script-manager' ), $scope['regex'] );
 			case 'post_type':
 				$type = get_post_type_object( $scope['post_type'] );
 				/* translators: %s: post type name, for example Page */
