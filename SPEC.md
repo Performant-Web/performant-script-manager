@@ -176,7 +176,7 @@ All free. Basic job done completely (STANDARDS §2).
 | 9 | `Inspect\Panel` | The front-end panel and the admin-bar link; loads its script and style only in inspect mode | Collector, REST |
 | 10 | `Log\Changes` | The change log (200 lines) and each line's "before" state for Undo | Store |
 | 11 | `Admin\Screen` (with `Admin\Tables` for the rules and log tables and `Admin\Wording` for plain-language text) | Tools → Script Manager: status, rules, log, safe mode, URL field | Store, Log |
-| 12 | `Cli\Command` | `wp script-manager` | Store, Log, State |
+| 12 | `Cli\Command` (with `Cli\Runner` for the logic it shares with `Rest\Routes`) | `wp script-manager` | Store, Log, State |
 | 13 | `Rest\Routes` | Save, publish, delete, undo, safe mode, inspect-by-URL | Store, Log |
 | 14 | `Admin\Diagnostics` | The Copy diagnostics text: versions, safe mode, settings, rule counts and one line per rule, the index size, active plugins; no names or email addresses; sent nowhere | Store, Log, Settings, Index, State |
 | 15 | `Log\Privacy` | The personal-data exporter and eraser (user ID set to 0) for the log and the rules, and the privacy-policy suggestion (§13); hooked only to WordPress's privacy tools and `admin_init` | Store, Log |
@@ -221,7 +221,7 @@ Rules cap: 150 per site, chosen so the index stays under 2 KB (STANDARDS §4.3);
 | `src/Log/Privacy.php` | §13 | administrator |
 | `src/Admin/Screen.php` | F6, F8 | administrator, editor (no access) |
 | `src/Rest/Routes.php`, `InspectUrl.php` | F2, F4, F5, F6 | administrator, editor (denied) |
-| `src/Cli/Command.php` | F9 | WP-CLI |
+| `src/Cli/Command.php`, `Runner.php` | F9 | WP-CLI |
 
 ## 10. Performance budget
 

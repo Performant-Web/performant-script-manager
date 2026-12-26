@@ -139,8 +139,9 @@ class RunnerTest extends WP_UnitTestCase {
 		$save = Changes::lines( 1 )[0]['id'];
 		Runner::publish( $rule->id );
 
-		$this->assertWPError( Runner::undo( $save ), 'perfsm_undo_stale' );
-		$this->assertSame( 'perfsm_undo_stale', Runner::undo( $save )->get_error_code() );
+		$result = Runner::undo( $save );
+		$this->assertWPError( $result );
+		$this->assertSame( 'perfsm_undo_stale', $result->get_error_code() );
 	}
 
 	public function test_safe_on_keeps_rules_and_logs(): void {
