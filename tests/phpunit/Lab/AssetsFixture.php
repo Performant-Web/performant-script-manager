@@ -44,10 +44,11 @@ class AssetsFixture {
 	}
 
 	/**
-	 * Enqueue a footer script after wp_enqueue_scripts has run.
+	 * Enqueue a script and a style after wp_enqueue_scripts has run, as a widget or builder does in the footer.
 	 */
 	public static function enqueue_late(): void {
 		wp_enqueue_script( 'fx-late', plugins_url( 'tests/phpunit/Lab/fixture.js', PERFSM_FILE ), array(), '1.0', true );
+		wp_enqueue_style( 'fx-late-style', plugins_url( 'tests/phpunit/Lab/fixture.css', PERFSM_FILE ), array(), '1.0' );
 	}
 
 	/**
