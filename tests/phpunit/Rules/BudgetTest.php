@@ -86,4 +86,13 @@ class BudgetTest extends ApplierCase {
 
 		$this->assertLessThanOrEqual( 1, $this->extra_queries( '/a' ) );
 	}
+
+	public function test_a_pattern_rule_costs_no_more_than_a_single_handle_rule() {
+		$this->add_rule( 'wc-cart' );
+		$single = $this->extra_queries( '/a' );
+		\Performant\ScriptManager\Rules\Store::delete( \Performant\ScriptManager\Rules\Store::all( false )[0]->id );
+		$this->add_rule( 'wc-*' );
+
+		$this->assertSame( $single, $this->extra_queries( '/a' ) );
+	}
 }

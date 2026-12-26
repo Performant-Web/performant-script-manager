@@ -69,6 +69,25 @@ final class Dependencies {
 	}
 
 	/**
+	 * The handles that stay loaded and still need any of the given handles (what a pattern rule would break).
+	 *
+	 * @param WP_Dependencies $deps    Registry to read.
+	 * @param string[]        $handles Handles a pattern matches.
+	 * @param string[]        $queue   Handles currently loaded.
+	 * @return string[] Dependents, each once, sorted.
+	 */
+	public static function needed_by_any( WP_Dependencies $deps, array $handles, array $queue ): array {
+		$dependents = array();
+		foreach ( self::warnings( $deps, $handles, $queue ) as $found ) {
+			$dependents = array_merge( $dependents, $found );
+		}
+		$dependents = array_values( array_unique( $dependents ) );
+		sort( $dependents, SORT_STRING );
+
+		return $dependents;
+	}
+
+	/**
 	 * For each item to switch off, the loaded items that stay loaded and still need it.
 	 *
 	 * Items that are switched off too do not count as dependents. An empty array means no warning.

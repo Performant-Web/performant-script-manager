@@ -138,4 +138,22 @@ class RuleTest extends WP_UnitTestCase {
 		);
 		new Rule( 1, 'a-script', 'script', $scope, 'test', array( 'slug' => 'x' ), 1, 1 );
 	}
+
+	public function test_a_handle_pattern_round_trips() {
+		$data = array(
+			'handle' => 'wc-*',
+			'kind'   => 'script',
+			'scope'  => array(
+				'type' => 'page',
+				'path' => '/a',
+			),
+			'state'  => 'live',
+			'owner'  => array( 'type' => 'unknown' ),
+		);
+		$rule = Rule::from_array( $data );
+
+		$this->assertSame( 'wc-*', Rule::from_array( $rule->to_array() )->handle );
+		$this->assertTrue( $rule->is_pattern() );
+		$this->assertFalse( Rule::from_array( array_merge( $data, array( 'handle' => 'jquery' ) ) )->is_pattern() );
+	}
 }

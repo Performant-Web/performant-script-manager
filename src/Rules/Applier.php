@@ -19,7 +19,7 @@ final class Applier {
 	/**
 	 * Outcomes of this request, keyed by rule id.
 	 *
-	 * @var array<int, array{status: string, detail: string[]}>
+	 * @var array<int, array{status: string, detail: string[], handles?: array<string, string>}>
 	 */
 	private static array $outcomes = array();
 
@@ -87,14 +87,19 @@ final class Applier {
 		$todo  = array();
 		foreach ( $rules as $rule ) {
 			$deps = self::registry( $rule );
-			if ( ! in_array( $rule->handle, $never, true ) && $deps->query( $rule->handle, 'enqueued' ) ) {
-				$todo[ $rule->id ] = $rule->handle;
-				$deps->dequeue( $rule->handle );
+			foreach ( self::targets( $rule, $deps ) as $handle ) {
+				if ( ! in_array( $handle, $never, true ) && $deps->query( $handle, 'enqueued' ) ) {
+					$todo[ $rule->id ][ $handle ] = true;
+					$deps->dequeue( $handle );
+				}
 			}
 		}
 
 		foreach ( $rules as $rule ) {
-			$outcome = self::outcome( $rule, in_array( $rule->handle, $never, true ), isset( $todo[ $rule->id ] ) );
+			$removed = $todo[ $rule->id ] ?? array();
+			$outcome = $rule->is_pattern()
+				? Pattern::outcome( self::registry( $rule ), $rule->handle, $never, $removed, self::$outcomes[ $rule->id ] ?? array() )
+				: self::outcome( $rule, in_array( $rule->handle, $never, true ), isset( $removed[ $rule->handle ] ) );
 			if ( self::keeps_earlier( $rule->id, $outcome['status'] ) ) {
 				continue;
 			}
@@ -110,6 +115,17 @@ final class Applier {
 				do_action( 'perfsm_rule_applied', $rule, self::$outcomes[ $rule->id ] );
 			}
 		}
+	}
+
+	/**
+	 * The handles a rule acts on: its own, or what its pattern matches among the registered handles of its kind.
+	 *
+	 * @param Rule            $rule The rule.
+	 * @param WP_Dependencies $deps Its registry.
+	 * @return string[]
+	 */
+	private static function targets( Rule $rule, WP_Dependencies $deps ): array {
+		return $rule->is_pattern() ? Pattern::matching( $rule->handle, array_keys( $deps->registered ) ) : array( $rule->handle );
 	}
 
 	/**
