@@ -40,6 +40,9 @@ class AssetsFixture {
 		wp_add_inline_script( 'fx-a', 'window.fxInline = true;' );
 		wp_enqueue_style( 'fx-style', plugins_url( 'tests/phpunit/Lab/fixture.css', PERFSM_FILE ), array(), '1.0' );
 		wp_enqueue_style( 'fx-a', plugins_url( 'tests/phpunit/Lab/fixture.css', PERFSM_FILE ), array(), '1.0' );
+		wp_enqueue_script( 'wc-cart', $local, array(), '1.0', false );
+		wp_enqueue_script( 'wc-checkout', $local, array(), '1.0', false );
+		wp_enqueue_style( 'wc-blocks-style', plugins_url( 'tests/phpunit/Lab/fixture.css', PERFSM_FILE ), array(), '1.0' );
 		wp_enqueue_script( 'fx-remote', 'https://cdn.example.com/x.js', array(), '1.0', false );
 	}
 
@@ -48,6 +51,7 @@ class AssetsFixture {
 	 */
 	public static function enqueue_late(): void {
 		wp_enqueue_script( 'fx-late', plugins_url( 'tests/phpunit/Lab/fixture.js', PERFSM_FILE ), array(), '1.0', true );
+		wp_enqueue_script( 'wc-late', plugins_url( 'tests/phpunit/Lab/fixture.js', PERFSM_FILE ), array(), '1.0', true );
 		wp_enqueue_style( 'fx-late-style', plugins_url( 'tests/phpunit/Lab/fixture.css', PERFSM_FILE ), array(), '1.0' );
 	}
 

@@ -1,12 +1,13 @@
 <?php
 /**
- * Regular-expression path scopes: compile, check and test (SPEC F12, §9 component 16).
+ * Regular-expression path scopes (SPEC F12) and handle patterns with * (SPEC F13): compile, check and test (§9 component 16).
  *
  * @package Performant\ScriptManager
  */
 
 namespace Performant\ScriptManager\Rules;
 
+use WP_Dependencies;
 use WP_Error;
 
 /**
@@ -82,6 +83,108 @@ final class Pattern {
 		$result = self::$memo[ $expr . "\0" . $path ] ?? null;
 
 		return $result instanceof WP_Error ? $result : null;
+	}
+
+	/**
+	 * Save-time check of a handle pattern such as wc-*.
+	 *
+	 * @param string $pattern The pattern as typed.
+	 * @return true|WP_Error True when accepted.
+	 */
+	public static function check_handle( string $pattern ): bool|WP_Error {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9_.\-*]*$/D', $pattern ) ) {
+			return self::invalid( 'A handle pattern may hold only letters, digits, -, _, . and *.' );
+		}
+		if ( strlen( str_replace( '*', '', $pattern ) ) < 3 ) {
+			return self::invalid( 'This pattern would match too much. Type at least 3 characters.' );
+		}
+		if ( strlen( $pattern ) > Rule::MAX_HANDLE ) {
+			return self::invalid( 'Handles are limited to 100 characters.' );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Does a handle match a pattern? * is any run of characters; the rest is literal and case-sensitive.
+	 *
+	 * @param string $pattern Handle pattern.
+	 * @param string $handle  A registered handle.
+	 */
+	public static function matches_handle( string $pattern, string $handle ): bool {
+		$parts = array_map( static fn( string $part ): string => preg_quote( $part, '/' ), explode( '*', $pattern ) );
+
+		return 1 === preg_match( '/^' . implode( '.*', $parts ) . '$/Ds', $handle );
+	}
+
+	/**
+	 * The registered handles a pattern matches.
+	 *
+	 * @param string   $pattern    Handle pattern.
+	 * @param string[] $registered Registered handles of one kind.
+	 * @return string[]
+	 */
+	public static function matching( string $pattern, array $registered ): array {
+		return array_values( array_filter( array_map( 'strval', $registered ), static fn( string $h ): bool => self::matches_handle( $pattern, $h ) ) );
+	}
+
+	/**
+	 * A pattern rule's outcome on this pass: one status for the rule and one per matched handle (F13).
+	 * A handle removed on an earlier pass keeps its earlier status.
+	 *
+	 * @param WP_Dependencies      $deps    The registry of the rule's kind.
+	 * @param string               $pattern The rule's handle pattern.
+	 * @param string[]             $kept    Handles never dequeued.
+	 * @param array<string, true>  $removed Handles this pass took off the queue.
+	 * @param array<string, mixed> $before  The rule's outcome from the earlier pass, if any.
+	 * @return array{status: string, detail: string[], handles: array<string, string>}
+	 */
+	public static function outcome( WP_Dependencies $deps, string $pattern, array $kept, array $removed, array $before ): array {
+		$handles = array();
+		$detail  = array();
+		foreach ( self::matching( $pattern, array_keys( $deps->registered ) ) as $handle ) {
+			$earlier = $before['handles'][ $handle ] ?? '';
+			if ( in_array( $handle, $kept, true ) ) {
+				$handles[ $handle ] = 'protected';
+			} elseif ( isset( $removed[ $handle ] ) ) {
+				$needed             = Dependencies::needed_by( $deps, $handle, $deps->queue );
+				$handles[ $handle ] = array() === $needed ? 'applied' : 'needed_by';
+				$detail             = array_merge( $detail, $needed );
+			} elseif ( in_array( $earlier, array( 'applied', 'needed_by' ), true ) ) {
+				$handles[ $handle ] = $earlier;
+				$detail             = array_merge( $detail, 'needed_by' === $earlier ? (array) $before['detail'] : array() );
+			} else {
+				$handles[ $handle ] = 'not_loaded';
+			}
+		}
+
+		return self::summarise( $handles, $detail );
+	}
+
+	/**
+	 * One outcome for a pattern rule from what happened to each handle it matched.
+	 *
+	 * @param array<string, string> $handles Handle => applied, needed_by, protected or not_loaded.
+	 * @param string[]              $detail  The handles that still need a matched one.
+	 * @return array{status: string, detail: string[], handles: array<string, string>}
+	 */
+	public static function summarise( array $handles, array $detail ): array {
+		$statuses = array_values( $handles );
+		$status   = match ( true ) {
+			array() === $handles                  => 'no_handle_matched',
+			in_array( 'needed_by', $statuses, true ) => 'needed_by',
+			in_array( 'applied', $statuses, true )   => 'applied',
+			! in_array( 'not_loaded', $statuses, true ) => 'protected',
+			default                               => 'not_loaded',
+		};
+		$detail = array_values( array_unique( $detail ) );
+		sort( $detail, SORT_STRING );
+
+		return array(
+			'status'  => $status,
+			'detail'  => 'needed_by' === $status ? $detail : array(),
+			'handles' => $handles,
+		);
 	}
 
 	/**

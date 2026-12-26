@@ -140,4 +140,14 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( 100, $b );
 		$this->assertNotNull( Store::get( $a ) );
 	}
+
+	public function test_a_pattern_rule_counts_once_toward_the_cap() {
+		for ( $i = 0; $i < 149; $i++ ) {
+			Store::add( $this->rule() );
+		}
+		$pattern = Store::add( $this->rule()->with( array( 'handle' => 'wc-*' ) ) );
+
+		$this->assertIsInt( $pattern );
+		$this->assertSame( 150, Store::count() );
+	}
 }

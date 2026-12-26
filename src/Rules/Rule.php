@@ -111,12 +111,12 @@ final class Rule {
 	}
 
 	/**
-	 * Like sanitize_key, but keeps '.' and '-' and upper case, which WordPress handles allow.
+	 * Like sanitize_key, but keeps '.', '-' and upper case, which WordPress handles allow, and '*' for patterns.
 	 *
 	 * @param mixed $handle Raw handle.
 	 */
 	private static function clean_handle( $handle ): string {
-		return preg_replace( '/[^A-Za-z0-9_.\-]/', '', (string) $handle ) ?? '';
+		return preg_replace( '/[^A-Za-z0-9_.\-*]/', '', (string) $handle ) ?? '';
 	}
 
 	/**
@@ -125,7 +125,18 @@ final class Rule {
 	 * @param string $handle Candidate handle.
 	 */
 	private static function valid_handle( string $handle ): bool {
-		return '' !== $handle && strlen( $handle ) <= self::MAX_HANDLE && self::clean_handle( $handle ) === $handle;
+		if ( '' === $handle || strlen( $handle ) > self::MAX_HANDLE || self::clean_handle( $handle ) !== $handle ) {
+			return false;
+		}
+
+		return ! str_contains( $handle, '*' ) || true === Pattern::check_handle( $handle );
+	}
+
+	/**
+	 * Whether the handle is a pattern with *, expanded against the registered handles of the kind (F13).
+	 */
+	public function is_pattern(): bool {
+		return str_contains( $this->handle, '*' );
 	}
 
 	/**
