@@ -105,7 +105,7 @@ class DiagnosticsTest extends WP_UnitTestCase {
 
 		$text = $this->text();
 
-		$this->assertStringContainsString( 'Rules: 3 (test 2, published 1); page 1, pattern 1, post type 0, except 1; cap 150', $text );
+		$this->assertStringContainsString( 'Rules: 3 (test 2, published 1); page 1, pattern 1, regex 0, post type 0, except 1; cap 150', $text );
 		$this->assertStringContainsString( 'Safe mode: off', $text );
 		$this->assertStringContainsString( 'Change log: 0 lines (limit 200)', $text );
 		$this->assertStringContainsString( 'Toolbar link: on', $text );
@@ -148,5 +148,28 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'id="perfsm-copy"', $html );
 		$this->assertStringContainsString( 'Copy diagnostics', $html );
 		$this->assertStringContainsString( 'Active plugins:', $html );
+	}
+
+	public function test_a_regex_rule_shows_its_length_and_every_line_ends_with_the_device() {
+		$regex = $this->rule(
+			'r-js',
+			array(
+				'type'  => 'regex',
+				'regex' => '^/(en|fr)/shop/abcd',
+			),
+			'test'
+		);
+		$this->rule( 'p-js', $this->page( '/a' ), 'test' );
+
+		$text = $this->text();
+
+		$this->assertStringContainsString( 'regex (19 chars)', $text );
+		$this->assertStringNotContainsString( '/shop/abcd', $text );
+		foreach ( explode( "\n", $text ) as $line ) {
+			if ( preg_match( '/^#\d+ /', $line ) ) {
+				$this->assertStringEndsWith( ' | all', $line );
+			}
+		}
+		$this->assertGreaterThan( 0, $regex );
 	}
 }

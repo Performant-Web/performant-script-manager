@@ -7,6 +7,7 @@
 
 namespace Performant\ScriptManager\Cli;
 
+use Performant\ScriptManager\Admin\Wording;
 use Performant\ScriptManager\Log\Changes;
 use Performant\ScriptManager\Rules\Rule;
 use Performant\ScriptManager\Rules\State;
@@ -30,9 +31,10 @@ final class Runner {
 		return array_map(
 			static fn( Rule $rule ): array => array(
 				'id'      => $rule->id,
-				'handle'  => $rule->handle,
+				'handle'  => Wording::item( $rule ),
 				'kind'    => $rule->kind,
 				'where'   => self::where( $rule->scope ),
+				'device'  => $rule->device,
 				'state'   => 'live' === $rule->state ? 'published' : 'test',
 				'owner'   => '' !== $rule->owner['name'] ? $rule->owner['name'] : $rule->owner['type'],
 				'changed' => (string) wp_date( 'c', $rule->changed ),
@@ -117,6 +119,8 @@ final class Runner {
 			case 'post_type':
 				/* translators: %s: post type name */
 				return sprintf( __( 'Every %s', 'performant-script-manager' ), $scope['post_type'] );
+			case 'regex':
+				return Wording::where( $scope ); // New in v0.2: one string for the screen and the shell.
 			default:
 				/* translators: %s: comma-separated page paths */
 				return sprintf( __( 'Everywhere except %s', 'performant-script-manager' ), implode( ', ', $scope['paths'] ) );

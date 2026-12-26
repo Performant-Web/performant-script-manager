@@ -155,4 +155,44 @@ class ScreenTest extends WP_UnitTestCase {
 
 		$this->assertLessThanOrEqual( 8, $queries );
 	}
+
+	public function test_the_table_shows_device_and_expression_rules_escaped() {
+		$base = array(
+			'kind'  => 'script',
+			'state' => 'test',
+			'owner' => array( 'type' => 'unknown' ),
+		);
+		Store::add(
+			Rule::from_array(
+				array_merge(
+					$base,
+					array(
+						'handle' => 'm-js',
+						'device' => 'mobile',
+						'scope'  => array(
+							'type' => 'page',
+							'path' => '/a',
+						),
+					)
+				)
+			)
+		);
+		Store::add(
+			Rule::from_array(
+				array_merge(
+					$base,
+					array(
+						'handle' => 'r-js',
+						'scope'  => array(
+							'type'  => 'regex',
+							'regex' => '^/(en|fr)/shop/<b>',
+						),
+					)
+				)
+			)
+		);
+		$out = $this->output();
+		$this->assertStringContainsString( 'Phones and tablets only', $out );
+		$this->assertStringContainsString( 'Pages matching the expression ^/(en|fr)/shop/&lt;b&gt;', $out );
+	}
 }

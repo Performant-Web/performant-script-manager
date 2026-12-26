@@ -167,7 +167,7 @@ class RoutesTest extends WP_UnitTestCase {
 	}
 
 	public function test_too_many_items_are_refused() {
-		$items    = array_map( array( $this, 'item' ), array_map( static fn( $i ) => 'h' . $i, range( 1, 21 ) ) );
+		$items    = array_map( array( $this, 'item' ), array_map( static fn( $i ) => 'h' . $i, range( 1, 152 ) ) );
 		$response = $this->call(
 			'POST',
 			'/rules',
@@ -297,5 +297,73 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->assertSame( $log, get_option( Changes::OPTION ) );
 		$this->assertFalse( State::is_safe() );
 		$this->assertFalse( (bool) Index::read()['safe'] );
+	}
+
+	private function post_rules( array $items, array $scope, array $extra = array() ): WP_REST_Response {
+		$body = array_merge(
+			array(
+				'items' => $items,
+				'scope' => $scope,
+			),
+			$extra
+		);
+		return $this->call( 'POST', '/rules', $body );
+	}
+
+	public function test_a_device_is_saved_with_the_rule() {
+		$response = $this->post_rules( array( $this->item( 'fx-a' ) ), $this->home_scope(), array( 'device' => 'mobile' ) );
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( 'mobile', $response->get_data()['rules'][0]['device'] );
+		$this->assertSame( 'all', $this->post_rules( array( $this->item( 'fx-b' ) ), $this->home_scope() )->get_data()['rules'][0]['device'] );
+	}
+
+	public function test_an_unknown_device_is_refused_and_nothing_saved() {
+		$response = $this->post_rules( array( $this->item( 'fx-a' ) ), $this->home_scope(), array( 'device' => 'tablet' ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfsm_invalid', $response->get_data()['code'] );
+		$this->assertSame( 'Devices must be all, mobile or other.', $response->get_data()['message'] );
+		$this->assertSame( 0, Store::count() );
+	}
+
+	public function test_a_regex_scope_is_checked() {
+		$scope = static fn( string $r ): array => array(
+			'type'  => 'regex',
+			'regex' => $r,
+		);
+		$this->assertSame( 201, $this->post_rules( array( $this->item( 'fx-a' ) ), $scope( '^/(en|fr)/shop/' ) )->get_status() );
+		foreach ( array( '(', '.*', str_repeat( 'a', 201 ) ) as $bad ) {
+			$response = $this->post_rules( array( $this->item( 'fx-b' ) ), $scope( $bad ) );
+			$this->assertSame( 400, $response->get_status(), $bad );
+			$this->assertSame( 'perfsm_invalid', $response->get_data()['code'] );
+		}
+		$this->assertSame( 1, Store::count() );
+	}
+
+	public function test_a_handle_pattern_is_checked() {
+		$this->assertSame( 201, $this->post_rules( array( $this->item( 'wc-*' ) ), $this->home_scope() )->get_status() );
+		$this->assertSame( 1, Store::count() );
+		$response = $this->post_rules( array( $this->item( '*' ) ), $this->home_scope() );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfsm_invalid', $response->get_data()['code'] );
+		$this->assertSame( 1, Store::count() );
+	}
+
+	public function test_a_batch_of_30_is_saved_and_an_over_cap_batch_saves_none() {
+		$items = array_map( fn( $i ) => $this->item( 'h' . $i ), range( 1, 30 ) );
+		$this->assertSame( 201, $this->post_rules( $items, $this->home_scope() )->get_status() );
+		$this->assertSame( 30, Store::count() );
+
+		$this->seed( 110 );
+		$items    = array_map( fn( $i ) => $this->item( 'x' . $i ), range( 1, 11 ) );
+		$response = $this->post_rules( $items, $this->home_scope() );
+		$this->assertSame( 'perfsm_cap', $response->get_data()['code'] );
+		$this->assertSame( 140, Store::count() );
+	}
+
+	public function test_a_subscriber_cannot_save_a_device_rule() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$response = $this->post_rules( array( $this->item( 'fx-a' ) ), $this->home_scope(), array( 'device' => 'mobile' ) );
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 0, Store::count() );
 	}
 }

@@ -41,7 +41,7 @@ final class Command {
 			WP_CLI::line( 'No rules.' );
 			return;
 		}
-		Utils\format_items( (string) ( $assoc['format'] ?? 'table' ), $rows, array( 'id', 'handle', 'kind', 'where', 'state', 'owner', 'changed' ) );
+		Utils\format_items( (string) ( $assoc['format'] ?? 'table' ), $rows, array( 'id', 'handle', 'kind', 'where', 'device', 'state', 'owner', 'changed' ) );
 	}
 
 	/**

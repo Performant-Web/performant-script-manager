@@ -10,6 +10,7 @@ namespace Performant\ScriptManager\Rest;
 use InvalidArgumentException;
 use Performant\ScriptManager\Inspect\Collector;
 use Performant\ScriptManager\Log\Changes;
+use Performant\ScriptManager\Rules\Pattern;
 use Performant\ScriptManager\Rules\Rule;
 use Performant\ScriptManager\Rules\State;
 use Performant\ScriptManager\Rules\Store;
@@ -23,7 +24,7 @@ use WP_REST_Response;
 final class Routes {
 
 	public const NAMESPACE = 'performant-script-manager/v1';
-	public const MAX_ITEMS = 20;
+	public const MAX_ITEMS = Store::CAP;
 	public const MAX_NOTE  = 200;
 
 	/**
@@ -219,6 +220,11 @@ final class Routes {
 			return self::invalid( sprintf( __( 'Send between 1 and %d items.', 'performant-script-manager' ), self::MAX_ITEMS ) );
 		}
 
+		$problem = self::batch_problem( $request, $items );
+		if ( $problem ) {
+			return $problem;
+		}
+
 		$rules = array();
 		try {
 			foreach ( $items as $item ) {
@@ -229,6 +235,7 @@ final class Routes {
 						'kind'    => $item['kind'] ?? '',
 						'owner'   => $item['owner'] ?? array(),
 						'scope'   => $request->get_param( 'scope' ),
+						'device'  => $request->get_param( 'device' ) ?? 'all',
 						'state'   => 'test',
 						'user_id' => get_current_user_id(),
 						'changed' => time(),
@@ -240,6 +247,39 @@ final class Routes {
 		}
 
 		return $rules;
+	}
+
+	/**
+	 * The first problem with the device, the expression or a handle pattern, before any rule is built.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @param array<mixed>    $items   The posted items.
+	 */
+	private static function batch_problem( WP_REST_Request $request, array $items ): ?WP_Error {
+		$device = $request->get_param( 'device' ) ?? 'all';
+		if ( ! is_string( $device ) || ! in_array( $device, Rule::DEVICES, true ) ) {
+			return self::invalid( __( 'Devices must be all, mobile or other.', 'performant-script-manager' ) );
+		}
+
+		$scope = $request->get_param( 'scope' );
+		if ( is_array( $scope ) && 'regex' === ( $scope['type'] ?? '' ) ) {
+			$checked = Pattern::check_regex( is_string( $scope['regex'] ?? null ) ? $scope['regex'] : '' );
+			if ( is_wp_error( $checked ) ) {
+				return self::invalid( $checked->get_error_message() );
+			}
+		}
+
+		foreach ( $items as $item ) {
+			$handle = is_array( $item ) && is_string( $item['handle'] ?? null ) ? $item['handle'] : '';
+			if ( str_contains( $handle, '*' ) ) {
+				$checked = Pattern::check_handle( $handle );
+				if ( is_wp_error( $checked ) ) {
+					return self::invalid( $checked->get_error_message() );
+				}
+			}
+		}
+
+		return null;
 	}
 
 	/**
