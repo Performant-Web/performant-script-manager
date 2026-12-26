@@ -57,10 +57,11 @@ final class Changes {
 	 *
 	 * @param string                           $action import or undo.
 	 * @param array<int, array<string, mixed>> $items  One entry per rule: rule_id, before, after.
-	 * @param string                           $note   For example "3 added, 1 skipped".
+	 * @param string                           $note    For example "3 added, 1 skipped"; words only, never parsed.
+	 * @param int                              $skipped How many were left out, read by Wording as data in any locale.
 	 * @return int The new line's id, 0 when there were no items.
 	 */
-	public static function record_batch( string $action, array $items, string $note = '' ): int {
+	public static function record_batch( string $action, array $items, string $note = '', int $skipped = 0 ): int {
 		if ( ! $items ) {
 			return 0;
 		}
@@ -77,6 +78,7 @@ final class Changes {
 			'before'  => null,
 			'after'   => null,
 			'items'   => array_values( $items ),
+			'skipped' => $skipped,
 			'note'    => $note,
 		);
 

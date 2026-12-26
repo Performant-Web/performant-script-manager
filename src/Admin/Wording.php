@@ -48,9 +48,11 @@ final class Wording {
 		if ( 'import' === $line['action'] ) {
 			/* translators: %d: number of rules */
 			$text = sprintf( _n( 'Imported %d rule', 'Imported %d rules', $count, 'performant-script-manager' ), $count );
-			if ( preg_match( '/(\d+) skipped/', (string) $line['note'], $m ) ) {
+
+			$skipped = (int) ( $line['skipped'] ?? 0 );
+			if ( $skipped > 0 ) {
 				/* translators: %d: number of rules skipped */
-				$text .= ' (' . sprintf( __( '%d skipped', 'performant-script-manager' ), (int) $m[1] ) . ')';
+				$text .= ' (' . sprintf( __( '%d skipped', 'performant-script-manager' ), $skipped ) . ')';
 			}
 			return $text;
 		}

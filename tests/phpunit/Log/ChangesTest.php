@@ -7,6 +7,7 @@
 
 namespace Performant\ScriptManager\Tests\Log;
 
+use Performant\ScriptManager\Admin\Wording;
 use Performant\ScriptManager\Log\Changes;
 use Performant\ScriptManager\Rules\Rule;
 use WP_UnitTestCase;
@@ -60,5 +61,34 @@ class ChangesTest extends WP_UnitTestCase {
 		$this->assertSame( 'needed by fx-a', $line['note'] );
 		$this->assertNull( $line['before'] );
 		$this->assertSame( 1, $line['rule_id'] );
+	}
+
+	public function test_batch_line_shows_skipped_from_data_not_from_the_note() {
+		$item = array(
+			'rule_id' => 1,
+			'before'  => null,
+			'after'   => $this->rule()->to_array(),
+		);
+		Changes::record_batch( 'import', array( $item ), 'autre texte, pas en anglais', 1 );
+		Changes::record_batch( 'import', array( $item ), '1 added, 0 skipped', 0 );
+
+		$lines = Changes::lines();
+		$this->assertSame( 0, $lines[0]['skipped'] );
+		$this->assertStringNotContainsString( '(', Wording::what( $lines[0] ) );
+		$this->assertSame( 1, $lines[1]['skipped'] );
+		$this->assertStringContainsString( '(1 skipped)', Wording::what( $lines[1] ) );
+	}
+
+	public function test_batch_line_without_the_key_reads_as_none_skipped() {
+		$item = array(
+			'rule_id' => 1,
+			'before'  => null,
+			'after'   => $this->rule()->to_array(),
+		);
+		Changes::record_batch( 'import', array( $item ), '2 added, 4 skipped' );
+		$line = Changes::lines()[0];
+		unset( $line['skipped'] );
+
+		$this->assertStringNotContainsString( 'skipped', Wording::what( $line ) );
 	}
 }
