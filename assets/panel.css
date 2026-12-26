@@ -10,3 +10,5 @@
 #perfsm-panel .perfsm-warning { margin: 8px 0; padding: 8px 12px; border: 1px solid #b32d2e; background: #fcf0f1; }
 #perfsm-panel .perfsm-where fieldset { border: 0; margin: 8px 0; padding: 0; }
 #perfsm-panel .perfsm-status { color: #b32d2e; }
+#perfsm-panel .perfsm-handle label, #perfsm-panel .perfsm-where label { margin-right: 8px; }
+#perfsm-panel .perfsm-rules { margin: 8px 0; }

@@ -147,8 +147,8 @@ final class Collector {
 				$items[] = self::item( $deps, $kind, $handle, $printed, $rules[ $kind . ':' . $handle ] ?? null );
 			}
 			foreach ( $rules as $found ) {
-				if ( $found['rule']->kind === $kind && 'applied' === $found['outcome']['status'] && isset( $deps->registered[ $found['rule']->handle ] ) ) {
-					$items[] = self::item( $deps, $kind, $found['rule']->handle, $printed, $found, false );
+				if ( $found['rule']->kind === $kind && 'applied' === $found['outcome']['status'] && isset( $deps->registered[ $found['handle'] ] ) ) {
+					$items[] = self::item( $deps, $kind, $found['handle'], $printed, $found, false );
 				}
 			}
 		}
@@ -158,20 +158,55 @@ final class Collector {
 	}
 
 	/**
-	 * The outcome of every rule that matched this page, for the panel's "why did nothing change" lines.
+	 * Matched rules that have no item to show: a failed expression, a pattern that matched no handle,
+	 * or a pattern rule skipped for the device (SPEC §6.6, F12, F13).
 	 *
 	 * @return array<int, array{id: int, handle: string, kind: string, state: string, status: string, detail: string[]}>
 	 */
 	public static function rule_outcomes(): array {
 		$list = array();
-		foreach ( self::rules_by_key() as $found ) {
-			$list[] = array( 'id' => $found['rule']->id ) + self::rule_part( $found ) + array(
-				'handle' => $found['rule']->handle,
-				'kind'   => $found['rule']->kind,
+		foreach ( Applier::outcomes() as $id => $outcome ) {
+			$rule = self::rule_by_id( $id );
+			if ( ! $rule || ! self::has_no_item( $rule, $outcome ) ) {
+				continue;
+			}
+			$list[] = array(
+				'id'     => $rule->id,
+				'handle' => $rule->handle,
+				'kind'   => $rule->kind,
+				'state'  => $rule->state,
+				'status' => $outcome['status'],
+				'detail' => $outcome['detail'],
 			);
 		}
 
 		return $list;
+	}
+
+	/**
+	 * Whether a matched rule has no item to carry its outcome.
+	 *
+	 * @param Rule                 $rule    The rule.
+	 * @param array<string, mixed> $outcome Its outcome.
+	 */
+	private static function has_no_item( Rule $rule, array $outcome ): bool {
+		return in_array( $outcome['status'], array( 'pattern_error', 'no_handle_matched' ), true )
+			|| ( 'other_device' === $outcome['status'] && $rule->is_pattern() );
+	}
+
+	/**
+	 * A stored rule by id.
+	 *
+	 * @param int $id Rule id.
+	 */
+	private static function rule_by_id( int $id ): ?Rule {
+		foreach ( Store::all( false ) as $rule ) {
+			if ( $rule->id === $id ) {
+				return $rule;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -189,7 +224,9 @@ final class Collector {
 	/**
 	 * The matched rules that got an outcome, keyed "kind:handle".
 	 *
-	 * @return array<string, array{rule: Rule, outcome: array{status: string, detail: string[]}}>
+	 * A pattern rule is listed once per handle it matched, with that handle's own status.
+	 *
+	 * @return array<string, array{rule: Rule, handle: string, outcome: array<string, mixed>}>
 	 */
 	private static function rules_by_key(): array {
 		$outcomes = Applier::outcomes();
@@ -198,11 +235,32 @@ final class Collector {
 			return $found;
 		}
 		foreach ( Store::all( false ) as $rule ) {
+			if ( ! isset( $outcomes[ $rule->id ] ) ) {
+				continue;
+			}
+			$outcome = $outcomes[ $rule->id ];
+			if ( $rule->is_pattern() ) {
+				foreach ( (array) ( $outcome['handles'] ?? array() ) as $handle => $status ) {
+					$key = $rule->kind . ':' . $handle;
+					if ( ! isset( $found[ $key ] ) ) {
+						$found[ $key ] = array(
+							'rule'    => $rule,
+							'handle'  => (string) $handle,
+							'outcome' => array(
+								'status' => (string) $status,
+								'detail' => 'needed_by' === $status ? $outcome['detail'] : array(),
+							),
+						);
+					}
+				}
+				continue;
+			}
 			$key = $rule->kind . ':' . $rule->handle;
-			if ( isset( $outcomes[ $rule->id ] ) && ! isset( $found[ $key ] ) ) {
+			if ( ! isset( $found[ $key ] ) ) {
 				$found[ $key ] = array(
 					'rule'    => $rule,
-					'outcome' => $outcomes[ $rule->id ],
+					'handle'  => $rule->handle,
+					'outcome' => $outcome,
 				);
 			}
 		}

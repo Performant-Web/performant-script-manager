@@ -55,4 +55,25 @@ test.describe( 'Panel', () => {
 		await expect( panel.getByText( 'pfx-child needs pfx-base' ) ).toHaveCount( 0 );
 		await expect( panel.getByRole( 'checkbox', { name: 'Switch off pfx-child (script)' } ) ).toBeChecked();
 	} );
+
+	test( 'saves a handle pattern for phones and tablets', async ( { page } ) => {
+		testsCli( 'wp option delete perfsm_rules --allow-root || true' );
+		await page.goto( '/' );
+		await page.locator( '#wp-admin-bar-perfsm-inspect a' ).click();
+		const panel = page.getByRole( 'region', { name: 'Scripts on this page' } );
+
+		await panel.getByRole( 'button', { name: /All items whose handle starts with/ } ).click();
+		await panel.getByLabel( 'Handle starts with' ).fill( 'pfx-' );
+		await expect( panel.getByText( 'Matches now: pfx-base, pfx-child, pfx-remote' ) ).toBeVisible();
+		await panel.getByRole( 'radio', { name: /This page/ } ).check();
+		await panel.getByRole( 'radio', { name: 'Phones and tablets only' } ).check();
+		await panel.getByRole( 'button', { name: 'Save' } ).click();
+
+		await expect( panel.getByText( /Page caches that do not vary by device/ ) ).toBeVisible();
+		const rules = JSON.parse( testsCli( 'wp option get perfsm_rules --format=json --allow-root' ) );
+		// The option holds the next id and the rules keyed by id.
+		const list = Object.values( Object.values( rules )[ 1 ] as object );
+		expect( list ).toHaveLength( 1 );
+		expect( list[ 0 ] as object ).toMatchObject( { handle: 'pfx-*', kind: 'script', device: 'mobile' } );
+	} );
 } );
