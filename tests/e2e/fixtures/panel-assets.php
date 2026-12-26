@@ -13,7 +13,8 @@ add_action(
 		wp_enqueue_script( 'pfx-base', $base, array(), '1.0', true );
 		wp_enqueue_script( 'pfx-child', $base, array( 'pfx-base' ), '1.0', true );
 		wp_enqueue_style( 'pfx-style', plugins_url( 'panel-assets.css', __FILE__ ), array(), '1.0' );
-		wp_enqueue_script( 'pfx-remote', 'https://cdn.example.com/pfx.js', array(), '1.0', true );
+		// .invalid is reserved (RFC 6761) and never resolves, so the spec sends no request off the dev stack.
+		wp_enqueue_script( 'pfx-remote', 'https://cdn.example.invalid/pfx.js', array(), '1.0', true );
 	}
 );
 
