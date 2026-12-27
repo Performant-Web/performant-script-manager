@@ -47,6 +47,8 @@ test.describe( 'Org pain suite: our entry points', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		await setPluginStatus( requestUtils, 'active' );
 		securityProbe( 'on' );
+		// A run that was killed leaves the user behind; clear it so `user create` cannot fail.
+		wpCli( `user delete ${ SUBSCRIBER } --yes` ); // wpCli ignores a missing user.
 		wpCli( `user create ${ SUBSCRIBER } ${ SUBSCRIBER }@example.com --role=subscriber --user_pass=${ SUBSCRIBER_PASS }` );
 	} );
 
@@ -59,7 +61,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 		const response = await page.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe' );
 		expect( response.status(), 'the security probe answers' ).toBe( 200 );
 		const found = ( await response.json() ) as Probe;
-		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
+		expect( [ ...found.rest ].sort(), 'REST routes of ours (add them to this spec)' ).toEqual( [ ...REST ].sort() );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
 	} );

@@ -128,6 +128,37 @@ class RoutesTest extends WP_UnitTestCase {
 		$this->assertSame( $first->get_data()['rules'], $second->get_data()['rules'] );
 	}
 
+	public function test_the_same_scope_with_its_keys_reordered_is_the_same_rule() {
+		$path  = array( '/a/', '/b/' );
+		$first = $this->call(
+			'POST',
+			'/rules',
+			array(
+				'items' => array( $this->item( 'fx-a' ) ),
+				'scope' => array(
+					'type'  => 'except',
+					'paths' => $path,
+				),
+			)
+		);
+		$this->assertSame( 201, $first->get_status() );
+		$second = $this->call(
+			'POST',
+			'/rules',
+			array(
+				'items' => array( $this->item( 'fx-a' ) ),
+				'scope' => array(
+					'paths' => $path,
+					'type'  => 'except',
+				),
+			)
+		);
+		$this->assertSame( 201, $second->get_status() );
+		$this->assertSame( $first->get_data()['rules'][0]['id'], $second->get_data()['rules'][0]['id'] );
+		$this->assertSame( 1, Store::count() );
+		$this->assertCount( 1, Changes::lines() );
+	}
+
 	public function test_the_same_item_twice_in_one_request_saves_one_rule() {
 		$response = $this->call(
 			'POST',
