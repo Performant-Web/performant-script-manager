@@ -15,11 +15,12 @@ use WP_Error;
  */
 final class Pattern {
 
-	public const MAX_REGEX    = 200;
-	private const PROBE_PATHS = array( '/', '/a', '/perfsm-probe/9z/' );
+	public const MAX_REGEX        = 200;
+	private const PROBE_PATHS     = array( '/', '/a', '/perfsm-probe/9z/' );
+	private const BACKTRACK_LIMIT = 10000;
 
 	/**
-	 * Results of this request, by expression: true, false or the error.
+	 * Results of this request, by expression and path (the result depends on the path): true, false or the error.
 	 *
 	 * @var array<string, bool|WP_Error>
 	 */
@@ -194,14 +195,16 @@ final class Pattern {
 	}
 
 	/**
-	 * Run one match. PHP's pcre.backtrack_limit stops runaway backtracking (ini_set is not allowed in plugins).
+	 * Run one match, capped at BACKTRACK_LIMIT by a verb in the pattern (SPEC §15 item 8). The verb limits only this
+	 * match: ini_set() is not allowed in plugins, and a host's pcre.backtrack_limit is never read or changed.
 	 *
 	 * @param string $expr Expression.
 	 * @param string $path Path.
 	 * @return bool|WP_Error
 	 */
 	private static function run( string $expr, string $path ): bool|WP_Error {
-		$result = @preg_match( self::wrap( $expr ), $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The failure is returned as a WP_Error.
+		$regex  = '#(*LIMIT_MATCH=' . self::BACKTRACK_LIMIT . ')' . substr( self::wrap( $expr ), 1 );
+		$result = @preg_match( $regex, $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- The failure is returned as a WP_Error.
 		$error  = preg_last_error_msg();
 
 		if ( false === $result ) {
