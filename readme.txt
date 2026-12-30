@@ -1,4 +1,5 @@
 === Performant Script Manager ===
+Contributors: performantweb
 Tags: dequeue scripts, disable scripts, performance, asset manager, speed
 Requires at least: 6.8
 Tested up to: 7.2
