@@ -162,8 +162,7 @@ class BudgetTest extends ApplierCase {
 
 		// Pattern keeps one result per expression and path; a second test of the same pair would reuse it.
 		// 20 entries after the request means 20 expressions were each tested on the one path, and no more.
-		$memo = ( new \ReflectionClass( Pattern::class ) )->getProperty( 'memo' );
-		$memo->setAccessible( true );
+		$memo = perfsm_accessible( ( new \ReflectionClass( Pattern::class ) )->getProperty( 'memo' ) );
 		$this->assertCount( 20, $memo->getValue() );
 	}
 
