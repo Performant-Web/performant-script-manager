@@ -47,6 +47,19 @@ class ApplierTest extends ApplierCase {
 	public function test_nothing_applies_in_the_admin() {
 		$this->add_rule( 'fx-style', 'style' );
 		$this->setExpectedDeprecated( 'print_emoji_styles' );
+
+		/*
+		 * In the admin, core never turns a missing page into a 404, so on multisite (pretty permalinks) /a stays
+		 * a singular query with no post, and feed_links_extra() on WordPress 6.8 reads $post->comment_count
+		 * on null. A real page at /a keeps the simulated load valid on every supported version.
+		 */
+		self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_name'   => 'a',
+				'post_status' => 'publish',
+			)
+		);
 		set_current_screen( 'dashboard' );
 
 		$this->assertContains( 'fx-style', $this->load( '/a' )['styles'] );
