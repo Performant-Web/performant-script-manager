@@ -114,21 +114,19 @@ class CollectorTest extends ApplierCase {
 		$this->assertSame( array(), Collector::rule_outcomes() );
 	}
 
-	public function test_a_failing_expression_is_listed_once_in_rules() {
+	public function test_a_runaway_expression_is_listed_once_and_leaves_pcre_ini_alone() {
+		// Optional groups on a one-character path run past Pattern's 10,000-step limit.
 		$scope = array(
 			'type'  => 'regex',
-			'regex' => '^(?:/|/)*(?:/|/)*(?:/|/)*(?:/|/)*(?:/|/)*(?!)',
+			'regex' => '^(?:/?){200}(?!)',
 		);
 		$this->add_custom_rule( 'fx-a', $scope );
-		// Makes PCRE give up on any real match, as a runaway expression would.
-		$limit = ini_get( 'pcre.backtrack_limit' );
-		ini_set( 'pcre.jit', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
-		ini_set( 'pcre.backtrack_limit', '20' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
+		$before = array( ini_get( 'pcre.jit' ), ini_get( 'pcre.backtrack_limit' ) );
 		$this->inspect();
-		ini_set( 'pcre.jit', '1' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
-		ini_set( 'pcre.backtrack_limit', (string) $limit ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Test only.
-		$list = Collector::rule_outcomes();
+		$after = array( ini_get( 'pcre.jit' ), ini_get( 'pcre.backtrack_limit' ) );
+		$list  = Collector::rule_outcomes();
 
+		$this->assertSame( $before, $after );
 		$this->assertCount( 1, $list );
 		$this->assertSame( 'pattern_error', $list[0]['status'] );
 	}
